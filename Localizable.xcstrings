@@ -68024,94 +68024,94 @@
         }
       }
     },
-    "Data is sent over encrypted HTTPS via FoodTracker's proxy to OpenRouter (provider training & data collection disabled) and named partner AI models (Google, including Google Cloud Vertex AI, and Recursive).": {
+    "Data is sent over encrypted HTTPS via FoodTracker's proxy to OpenRouter and named partner AI models (Google, Recursive, and Particle AI). Google and Recursive enforce zero data collection and no model training; fallback to Particle AI's free vision tier may allow provider model training.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Data is sent over encrypted HTTPS via FoodTracker's proxy to OpenRouter (provider training & data collection disabled) and named partner AI models (Google, including Google Cloud Vertex AI, and Recursive)."
+            "value": "Data is sent over encrypted HTTPS via FoodTracker's proxy to OpenRouter and named partner AI models (Google, Recursive, and Particle AI). Google and Recursive enforce zero data collection and no model training; fallback to Particle AI's free vision tier may allow provider model training."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Данные отправляются по зашифрованному HTTPS через прокси FoodTracker в OpenRouter (обучение и сбор данных провайдером отключены) и указанным партнёрским ИИ-моделям (Google, включая Google Cloud Vertex AI, и Recursive)."
+            "value": "Данные отправляются по зашифрованному HTTPS через прокси FoodTracker в OpenRouter и указанным партнёрским ИИ-моделям (Google, Recursive и Particle AI). Google и Recursive запрещают сбор данных и обучение моделей; резервный бесплатный уровень распознавания фото Particle AI может допускать обучение модели провайдером."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Daten werden über verschlüsseltes HTTPS über den FoodTracker-Proxy an OpenRouter (Anbieter-Training und Datenerhebung deaktiviert) sowie an benannte Partner-KI-Modelle (Google, einschließlich Google Cloud Vertex AI, und Recursive) gesendet."
+            "value": "Daten werden über verschlüsseltes HTTPS über den FoodTracker-Proxy an OpenRouter und benannte Partner-KI-Modelle (Google, Recursive und Particle AI) gesendet. Google und Recursive erzwingen null Datenerhebung und kein Modelltraining; beim Fallback auf die kostenlose Vision-Stufe von Particle AI kann ein Modelltraining durch den Anbieter erfolgen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los datos se envían por HTTPS cifrado a través del proxy de FoodTracker a OpenRouter (entrenamiento y recopilación de datos del proveedor desactivados) y a modelos de IA asociados (Google, incluido Google Cloud Vertex AI, y Recursive)."
+            "value": "Los datos se envían por HTTPS cifrado a través del proxy de FoodTracker a OpenRouter y a modelos de IA asociados (Google, Recursive y Particle AI). Google y Recursive aplican cero recopilación de datos y sin entrenamiento; el respaldo gratuito de visión de Particle AI puede permitir el entrenamiento del modelo por el proveedor."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les données sont envoyées via HTTPS chiffré par le proxy de FoodTracker vers OpenRouter (entraînement et collecte de données du fournisseur désactivés) et des modèles d'IA partenaires désignés (Google, y compris Google Cloud Vertex AI, et Recursive)."
+            "value": "Les données sont envoyées via HTTPS chiffré par le proxy de FoodTracker vers OpenRouter et des modèles d'IA partenaires désignés (Google, Recursive et Particle AI). Google et Recursive imposent aucune collecte ni aucun entraînement; le repli sur l'offre vision gratuite de Particle AI peut autoriser l'entraînement par le fournisseur."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I dati vengono inviati tramite HTTPS crittografato attraverso il proxy di FoodTracker a OpenRouter (addestramento e raccolta dati del provider disattivati) e a modelli IA partner indicati (Google, incluso Google Cloud Vertex AI, e Recursive)."
+            "value": "I dati vengono inviati tramite HTTPS crittografato attraverso il proxy di FoodTracker a OpenRouter e a modelli IA partner indicati (Google, Recursive e Particle AI). Google e Recursive applicano zero raccolta dati e nessun addestramento; il fallback gratuito per la visione di Particle AI può consentire l'addestramento del modello da parte del provider."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os dados são enviados por HTTPS encriptado através do proxy do FoodTracker para o OpenRouter (treino e recolha de dados do fornecedor desativados) e para modelos de IA parceiros identificados (Google, incluindo Google Cloud Vertex AI, e Recursive)."
+            "value": "Os dados são enviados por HTTPS encriptado através do proxy do FoodTracker para o OpenRouter e modelos de IA parceiros identificados (Google, Recursive e Particle AI). Google e Recursive aplicam zero recolha de dados e sem treino de modelos; a alternativa gratuita de visão da Particle AI pode permitir o treino do modelo pelo fornecedor."
           }
         }
       }
     },
-    "Requests are processed transiently with provider model-training and data collection disabled. You can revoke this consent anytime in Settings → AI Data & Photo Privacy.": {
+    "Requests are minimized and Apple Health is never shared. Primary AI providers enforce no training or retention; Particle AI free vision fallback may log or train on requests under OpenRouter's free-tier policy. Revoke consent anytime in Settings → AI Data & Photo Privacy.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Requests are processed transiently with provider model-training and data collection disabled. You can revoke this consent anytime in Settings → AI Data & Photo Privacy."
+            "value": "Requests are minimized and Apple Health is never shared. Primary AI providers enforce no training or retention; Particle AI free vision fallback may log or train on requests under OpenRouter's free-tier policy. Revoke consent anytime in Settings → AI Data & Photo Privacy."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Запросы обрабатываются транзитно, с отключённым обучением моделей и сбором данных у провайдера. Вы можете отозвать согласие в любое время в разделе Настройки → ИИ: данные и конфиденциальность фото."
+            "value": "Передаётся минимум данных, а Apple Health никогда не отправляется. Основные провайдеры запрещают обучение и хранение; резервная бесплатная модель фото Particle AI может сохранять запросы или обучаться на них по правилам бесплатного тарифа OpenRouter. Отозвать согласие можно в Настройки → ИИ: данные и конфиденциальность фото."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anfragen werden vorübergehend verarbeitet, wobei Modelltraining und Datenerhebung beim Anbieter deaktiviert sind. Du kannst diese Einwilligung jederzeit unter Einstellungen → KI-Daten & Fotodatenschutz widerrufen."
+            "value": "Anfragen werden minimiert und Apple Health wird niemals geteilt. Primäre KI-Anbieter verhindern Training und Speicherung; der kostenlose Vision-Fallback von Particle AI kann Anfragen gemäß OpenRouters Free-Tier-Richtlinie protokollieren oder zum Training nutzen. Einwilligung jederzeit unter Einstellungen → KI-Daten & Fotodatenschutz widerrufbar."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las solicitudes se procesan de forma transitoria con el entrenamiento de modelos y la recopilación de datos del proveedor desactivados. Puedes revocar este consentimiento en cualquier momento en Ajustes → Privacidad de datos y fotos con IA."
+            "value": "Se envían los datos mínimos y Apple Health nunca se comparte. Los proveedores principales prohíben el entrenamiento y la retención; el respaldo gratuito de visión de Particle AI puede registrar o entrenar con solicitudes según la política gratuita de OpenRouter. Revoca el consentimiento en Ajustes → Privacidad de datos y fotos con IA."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les requêtes sont traitées de manière transitoire, avec l'entraînement des modèles et la collecte de données du fournisseur désactivés. Vous pouvez révoquer ce consentement à tout moment dans Réglages → Confidentialité des données et photos IA."
+            "value": "Les données envoyées sont minimisées et Apple Health n'est jamais partagé. Les fournisseurs principaux interdisent l'entraînement et la conservation; le repli gratuit de Particle AI pour la vision peut journaliser ou entraîner sur les requêtes selon la politique gratuite d'OpenRouter. Révoquez dans Réglages → Confidentialité des données et photos IA."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le richieste vengono elaborate in modo transitorio con addestramento dei modelli e raccolta dati del provider disattivati. Puoi revocare questo consenso in qualsiasi momento in Impostazioni → Privacy dati e foto IA."
+            "value": "I dati inviati sono ridotti al minimo e Apple Health non viene mai condiviso. I provider principali vietano addestramento e conservazione; il fallback gratuito per la visione di Particle AI può registrare o addestrare sulle richieste secondo le regole del piano gratuito OpenRouter. Revoca in Impostazioni → Privacy dati e foto IA."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os pedidos são processados de forma transitória com o treino de modelos e a recolha de dados do fornecedor desativados. Pode revogar este consentimento a qualquer momento em Definições → Privacidade de dados e fotos IA."
+            "value": "Os pedidos são minimizados e o Apple Health nunca é partilhado. Os fornecedores principais proíbem treino e retenção; a alternativa gratuita de visão da Particle AI pode registar ou treinar com pedidos ao abrigo da política gratuita do OpenRouter. Revogue em Definições → Privacidade de dados e fotos IA."
           }
         }
       }
@@ -68208,48 +68208,48 @@
         }
       }
     },
-    "When enabled, downsampled photos you choose to analyze (meals, menus, cooking steps, or before/after progress photos) and the nutrition goals, logged meals, mood notes, or chat prompts needed for AI requests are sent over encrypted HTTPS via FoodTracker's proxy to OpenRouter (provider training & data collection disabled) and named partner AI models (Google, including Google Cloud Vertex AI, and Recursive). Apple Health data is never sent to AI.": {
+    "When enabled, downsampled photos you choose to analyze (meals, menus, cooking steps, or before/after progress photos) and the nutrition goals, logged meals, mood notes, or chat prompts needed for AI requests are sent over encrypted HTTPS via FoodTracker's proxy to OpenRouter and named partner AI models (Google, Recursive, and Particle AI). Google and Recursive enforce zero data collection and no model training; fallback to Particle AI's free vision tier may allow provider model training. Apple Health data is never sent to AI.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When enabled, downsampled photos you choose to analyze (meals, menus, cooking steps, or before/after progress photos) and the nutrition goals, logged meals, mood notes, or chat prompts needed for AI requests are sent over encrypted HTTPS via FoodTracker's proxy to OpenRouter (provider training & data collection disabled) and named partner AI models (Google, including Google Cloud Vertex AI, and Recursive). Apple Health data is never sent to AI."
+            "value": "When enabled, downsampled photos you choose to analyze (meals, menus, cooking steps, or before/after progress photos) and the nutrition goals, logged meals, mood notes, or chat prompts needed for AI requests are sent over encrypted HTTPS via FoodTracker's proxy to OpenRouter and named partner AI models (Google, Recursive, and Particle AI). Google and Recursive enforce zero data collection and no model training; fallback to Particle AI's free vision tier may allow provider model training. Apple Health data is never sent to AI."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "При включении уменьшенные фото, которые вы выбираете для анализа (блюда, меню, этапы готовки или фото прогресса до/после), а также цели по питанию, записанные приёмы пищи, заметки о настроении или запросы в чат отправляются по зашифрованному HTTPS через прокси FoodTracker в OpenRouter (обучение и сбор данных провайдером отключены) и указанным партнёрским ИИ-моделям (Google, включая Google Cloud Vertex AI, и Recursive). Данные Apple Health никогда не отправляются в ИИ."
+            "value": "При включении уменьшенные фото, которые вы выбираете для анализа (блюда, меню, этапы готовки или фото прогресса до/после), а также цели по питанию, записанные приёмы пищи, заметки о настроении или запросы в чат отправляются по зашифрованному HTTPS через прокси FoodTracker в OpenRouter и указанным партнёрским ИИ-моделям (Google, Recursive и Particle AI). Google и Recursive запрещают сбор данных и обучение моделей; резервный бесплатный уровень распознавания фото Particle AI может допускать обучение модели провайдером. Данные Apple Health никогда не отправляются в ИИ."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wenn aktiviert, werden heruntergerechnete Fotos, die du zur Analyse auswählst (Mahlzeiten, Menüs, Kochschritte oder Vorher-/Nachher-Fortschrittsfotos), sowie Ernährungsziele, protokollierte Mahlzeiten, Stimmungsnotizen oder Chat-Eingaben über verschlüsseltes HTTPS über den FoodTracker-Proxy an OpenRouter (Anbieter-Training und Datenerhebung deaktiviert) sowie an benannte Partner-KI-Modelle (Google, einschließlich Google Cloud Vertex AI, und Recursive) gesendet. Apple-Health-Daten werden niemals an KI gesendet."
+            "value": "Wenn aktiviert, werden heruntergerechnete Fotos, die du zur Analyse auswählst (Mahlzeiten, Menüs, Kochschritte oder Vorher-/Nachher-Fortschrittsfotos), sowie Ernährungsziele, protokollierte Mahlzeiten, Stimmungsnotizen oder Chat-Eingaben über verschlüsseltes HTTPS über den FoodTracker-Proxy an OpenRouter und benannte Partner-KI-Modelle (Google, Recursive und Particle AI) gesendet. Google und Recursive erzwingen null Datenerhebung und kein Modelltraining; beim Fallback auf die kostenlose Vision-Stufe von Particle AI kann ein Modelltraining durch den Anbieter erfolgen. Apple-Health-Daten werden niemals an KI gesendet."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si está activado, las fotos reducidas que elijas analizar (comidas, menús, pasos de cocina o fotos de progreso de antes y después), junto con tus objetivos nutricionales, comidas registradas, notas de ánimo o mensajes del chat, se envían por HTTPS cifrado a través del proxy de FoodTracker a OpenRouter (entrenamiento y recopilación de datos del proveedor desactivados) y a modelos de IA asociados (Google, incluido Google Cloud Vertex AI, y Recursive). Los datos de Apple Health nunca se envían a la IA."
+            "value": "Si está activado, las fotos reducidas que elijas analizar (comidas, menús, pasos de cocina o fotos de progreso de antes y después), junto con tus objetivos nutricionales, comidas registradas, notas de ánimo o mensajes del chat, se envían por HTTPS cifrado a través del proxy de FoodTracker a OpenRouter y a modelos de IA asociados (Google, Recursive y Particle AI). Google y Recursive aplican cero recopilación de datos y sin entrenamiento; el respaldo gratuito de visión de Particle AI puede permitir el entrenamiento del modelo por el proveedor. Los datos de Apple Health nunca se envían a la IA."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lorsqu'il est activé, les photos réduites que vous choisissez d'analyser (repas, menus, étapes de préparation ou photos de progression avant/après), ainsi que vos objectifs nutritionnels, repas enregistrés, notes d'humeur ou messages de chat, sont envoyés via HTTPS chiffré par le proxy de FoodTracker vers OpenRouter (entraînement et collecte de données du fournisseur désactivés) et des modèles d'IA partenaires désignés (Google, y compris Google Cloud Vertex AI, et Recursive). Les données Apple Health ne sont jamais envoyées à l'IA."
+            "value": "Lorsqu'il est activé, les photos réduites que vous choisissez d'analyser (repas, menus, étapes de préparation ou photos de progression avant/après), ainsi que vos objectifs nutritionnels, repas enregistrés, notes d'humeur ou messages de chat, sont envoyés via HTTPS chiffré par le proxy de FoodTracker vers OpenRouter et des modèles d'IA partenaires désignés (Google, Recursive et Particle AI). Google et Recursive imposent aucune collecte ni aucun entraînement; le repli sur l'offre vision gratuite de Particle AI peut autoriser l'entraînement par le fournisseur. Les données Apple Health ne sont jamais envoyées à l'IA."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se attivo, le foto ridimensionate che scegli di analizzare (pasti, menu, passaggi di cottura o foto dei progressi prima/dopo), insieme a obiettivi nutrizionali, pasti registrati, note sull'umore o messaggi della chat, vengono inviati tramite HTTPS crittografato attraverso il proxy di FoodTracker a OpenRouter (addestramento e raccolta dati del provider disattivati) e a modelli IA partner indicati (Google, incluso Google Cloud Vertex AI, e Recursive). I dati di Apple Health non vengono mai inviati all'IA."
+            "value": "Se attivo, le foto ridimensionate che scegli di analizzare (pasti, menu, passaggi di cottura o foto dei progressi prima/dopo), insieme a obiettivi nutrizionali, pasti registrati, note sull'umore o messaggi della chat, vengono inviati tramite HTTPS crittografato attraverso il proxy di FoodTracker a OpenRouter e a modelli IA partner indicati (Google, Recursive e Particle AI). Google e Recursive applicano zero raccolta dati e nessun addestramento; il fallback gratuito per la visione di Particle AI può consentire l'addestramento del modello da parte del provider. I dati di Apple Health non vengono mai inviati all'IA."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando ativado, as fotos reduzidas que escolhes analisar (refeições, menus, passos de confeção ou fotos de progresso antes/depois), bem como objetivos nutricionais, refeições registadas, notas de humor ou mensagens de chat, são enviados por HTTPS encriptado através do proxy do FoodTracker para o OpenRouter (treino e recolha de dados do fornecedor desativados) e para modelos de IA parceiros identificados (Google, incluindo Google Cloud Vertex AI, e Recursive). Os dados do Apple Health nunca são enviados para a IA."
+            "value": "Quando ativado, as fotos reduzidas que escolhes analisar (refeições, menus, passos de confeção ou fotos de progresso antes/depois), bem como objetivos nutricionais, refeições registadas, notas de humor ou mensagens de chat, são enviados por HTTPS encriptado através do proxy do FoodTracker para o OpenRouter e modelos de IA parceiros identificados (Google, Recursive e Particle AI). Google e Recursive aplicam zero recolha de dados e sem treino de modelos; a alternativa gratuita de visão da Particle AI pode permitir o treino do modelo pelo fornecedor. Os dados do Apple Health nunca são enviados para a IA."
           }
         }
       }

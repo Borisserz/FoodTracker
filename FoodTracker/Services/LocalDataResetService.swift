@@ -50,11 +50,13 @@ enum LocalDataResetService {
         "loggedMealsCount",
         "lastReviewPromptAppVersion",
         "app_first_launch_date",
+        "aiPhotoThirdPartyConsentGranted_v1",
         AIPhotoConsentManager.defaultsKey
     ]
 
     private static let signOutSessionDefaultsKeys: [String] = [
         "lastReviewPromptAppVersion",
+        "aiPhotoThirdPartyConsentGranted_v1",
         AIPhotoConsentManager.defaultsKey
     ]
 

@@ -5,7 +5,7 @@
 - [x] P0/P1: spotlight tab-bar probe gated; add-meal scroll fixed; no Champion phantom user
 - [x] Unit + UI + Cloud Functions tests green on baseline
 - [x] First-run / Coach EN+RU strings in `Localizable.xcstrings`
-- [x] Legal URLs live and match `docs/legal/` (Privacy Policy includes Vertex AI disclosure)
+- [x] Legal URLs live and match `docs/legal/` (Privacy Policy discloses OpenRouter, Google, Recursive & Particle AI free-tier vision fallback)
 - [x] Review notes drafted: `docs/APP_STORE_REVIEW_NOTES.md`
 - [x] Release debug prints gated; light editorial appearance after onboarding
 - [x] Marketing version `1.0`, project version `2`

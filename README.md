@@ -115,11 +115,11 @@ FoodTracker (iOS 17.6+, SwiftUI / SwiftData)
 ├── Auth & Telemetry      Firebase Auth (Apple / Google / Anonymous), Firebase App Check (`App Attest` + `DeviceCheck`), Crashlytics
 └── Cloud Functions Proxy `foodAiProxy` · `foodSearchProxy` · `foodDeleteAccount` (`functions/index.js`)
         ├── Verified by   Firebase Auth ID Token + App Check + Keychain `X-Device-Install-ID` + rate-limit quotas
-        └── Routed to     OpenRouter (`data_collection: "deny"`) with partner model fallback + FatSecret OAuth proxy
+        └── Routed to     OpenRouter (`google/*` & `recursive/*` with `data_collection: "deny"`, plus `$0` `particle-ai/particle-1:free` vision fallback) + FatSecret OAuth proxy
 ```
 
 - **Apple HealthKit privacy:** HealthKit metrics are processed on-device and are **never** forwarded to third-party AI providers or advertising SDKs.
-- **Explicit AI Consent (App Store Guideline 5.1.2):** Photos and prompts are only transmitted after explicit user opt-in (`Settings → AI Data & Photo Privacy`) with full disclosure of downstream providers and zero training retention (`data_collection: "deny"`).
+- **Explicit AI Consent (App Store Guideline 5.1.2):** Photos and prompts are only transmitted after explicit user opt-in (`Settings → AI Data & Photo Privacy`) with transparent disclosure of named providers (Google, Recursive, and Particle AI free-tier vision fallback) and their data-collection policies.
 - **One-Tap Account Deletion:** [`foodDeleteAccount`](functions/index.js) wipes Firebase Auth (including Sign in with Apple token revocation), server-side quota/usage records, and local SwiftData stores via [`LocalDataResetService`](FoodTracker/Services/LocalDataResetService.swift).
 - **7 Localized UI Languages:** `English`, `Russian`, `German`, `Spanish`, `French`, `Italian`, and `Portuguese (Portugal)` via [`Localizable.xcstrings`](Localizable.xcstrings).
 

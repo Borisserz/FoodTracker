@@ -6,7 +6,7 @@ import Observation
 @MainActor
 final class AIPhotoConsentManager {
     static let shared = AIPhotoConsentManager()
-    nonisolated static let defaultsKey = "aiPhotoThirdPartyConsentGranted_v1"
+    nonisolated static let defaultsKey = "aiPhotoThirdPartyConsentGranted_v2"
 
     private let defaults: UserDefaults
     private(set) var hasConsented: Bool

@@ -34,6 +34,13 @@ final class AIPhotoConsentTests: XCTestCase {
         XCTAssertTrue(reloaded.hasConsented)
     }
 
+    func testPriorV1ConsentRequiresReconsentForUpdatedProviderDisclosure() {
+        isolatedDefaults.set(true, forKey: "aiPhotoThirdPartyConsentGranted_v1")
+        let manager = AIPhotoConsentManager(defaults: isolatedDefaults)
+        XCTAssertFalse(manager.hasConsented)
+        XCTAssertNotEqual(AIPhotoConsentManager.defaultsKey, "aiPhotoThirdPartyConsentGranted_v1")
+    }
+
     func testRevokeConsentClearsPersistedFlag() {
         let manager = AIPhotoConsentManager(defaults: isolatedDefaults)
         manager.grantConsent()

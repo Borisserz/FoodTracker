@@ -17,7 +17,7 @@ test("exports _test helpers and only FoodTracker Cloud Functions", () => {
   assert.equal(mod.deleteAccount, undefined);
 });
 
-test("model chains cover live named ZDR-compatible :free text and vision models without dead, non-ZDR, or wildcard entries", () => {
+test("model chains cover live named :free text and vision models with ZDR models prioritized before free vision fallback", () => {
   assert.deepEqual(t.TEXT_MODEL_CHAIN, [
     "recursive/flint-v1.0:free",
     "google/gemma-4-31b-it:free",
@@ -26,6 +26,7 @@ test("model chains cover live named ZDR-compatible :free text and vision models 
   assert.deepEqual(t.VISION_MODEL_CHAIN, [
     "google/gemma-4-31b-it:free",
     "google/gemma-4-26b-a4b-it:free",
+    "particle-ai/particle-1:free",
   ]);
   for (const model of [...t.TEXT_MODEL_CHAIN, ...t.VISION_MODEL_CHAIN]) {
     assert.ok(model.endsWith(":free"), `Expected :free model, got ${model}`);
@@ -34,7 +35,6 @@ test("model chains cover live named ZDR-compatible :free text and vision models 
     assert.notEqual(model, "dots-studio/dots-3-note-preview:free");
     assert.notEqual(model, "inclusionai/ling-3.2-flash:free");
     assert.notEqual(model, "nvidia/nemotron-3.5-super-vl:free");
-    assert.notEqual(model, "particle-ai/particle-1:free");
     assert.notEqual(model, "nvidia/nemotron-3.5-lightning:free");
   }
 
@@ -46,6 +46,7 @@ test("model chains cover live named ZDR-compatible :free text and vision models 
   assert.ok(t.JSON_OBJECT_MODELS.has("recursive/flint-v1.0:free"));
   assert.ok(t.JSON_OBJECT_MODELS.has("google/gemma-4-31b-it:free"));
   assert.ok(t.JSON_OBJECT_MODELS.has("google/gemma-4-26b-a4b-it:free"));
+  assert.ok(t.JSON_OBJECT_MODELS.has("particle-ai/particle-1:free"));
   assert.ok(t.JSON_OBJECT_MODELS.has("google/gemini-2.5-flash-lite"));
   assert.ok(t.JSON_OBJECT_MODELS.has("google/gemini-2.5-flash"));
   assert.equal(t.JSON_OBJECT_MODELS.has("nvidia/nemotron-3.5-lightning:free"), false);
@@ -702,16 +703,36 @@ test("parseFatSecretDescription handles fl oz & mg and parseNumericValue handles
   assert.equal(mgDesc.weight, 0.5);
 });
 
-test("geminiBodyToOpenAI enforces data_collection deny and clamps temperature", () => {
+test("geminiBodyToOpenAI enforces data_collection deny on ZDR models and allow+minimal reasoning on Particle fallback", () => {
   const body = t.geminiBodyToOpenAI(
     {
       contents: [{ role: "user", parts: [{ text: "Hi" }] }],
       generationConfig: { temperature: 99 },
     },
-    { streaming: false, model: "google/gemma-3-27b-it:free" }
+    { streaming: false, model: "google/gemma-4-31b-it:free" }
   );
   assert.equal(body.provider?.data_collection, "deny");
+  assert.equal(body.reasoning, undefined);
   assert.equal(body.temperature, 2);
+
+  const particleBody = t.geminiBodyToOpenAI(
+    {
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: "Analyze meal" },
+            { inlineData: { mimeType: "image/jpeg", data: "YWJj" } },
+          ],
+        },
+      ],
+      generationConfig: { responseMimeType: "application/json", maxOutputTokens: 1024 },
+    },
+    { streaming: false, model: "particle-ai/particle-1:free" }
+  );
+  assert.equal(particleBody.provider?.data_collection, "allow");
+  assert.equal(particleBody.reasoning?.effort, "minimal");
+  assert.equal(particleBody.response_format?.type, "json_object");
 });
 
 test("geminiBodyToOpenAI forwards clamped maxOutputTokens as max_tokens", () => {
@@ -1222,8 +1243,13 @@ test("modelChainForRequest appends deduplicated paid SLA fallback models only wh
 
 test("sanitizeModelOverrides restricts to disclosed vendors and :free by default, allowing disclosed paid models when allowPaid is true", () => {
   assert.deepEqual(
-    t.sanitizeModelOverrides(["google/gemini-2.5-flash", "recursive/flint-v1.0:free", "openai/gpt-4o:free"]),
-    ["recursive/flint-v1.0:free"]
+    t.sanitizeModelOverrides([
+      "google/gemini-2.5-flash",
+      "recursive/flint-v1.0:free",
+      "particle-ai/particle-1:free",
+      "openai/gpt-4o:free",
+    ]),
+    ["recursive/flint-v1.0:free", "particle-ai/particle-1:free"]
   );
   assert.deepEqual(
     t.sanitizeModelOverrides(["google/gemini-2.5-flash", " recursive/flint-v1.0:free ", "anthropic/claude-3.5-sonnet", ""], { allowPaid: true }),

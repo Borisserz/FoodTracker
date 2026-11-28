@@ -63,15 +63,22 @@ const TEXT_MODEL_CHAIN = [
   "google/gemma-4-26b-a4b-it:free",
 ];
 
-// Multimodal fallback chain for food/menu photos (image-capable :free models with data_collection: "deny").
+// Multimodal fallback chain for food/menu photos: ZDR models first, then $0 Particle AI free-tier vision fallback.
 const VISION_MODEL_CHAIN = [
   "google/gemma-4-31b-it:free",
   "google/gemma-4-26b-a4b-it:free",
+  "particle-ai/particle-1:free",
 ];
 
 // Only models from disclosed partner vendors (Guideline 5.1.2 consent & Privacy Policy) are allowed
 // in dynamic Firestore overrides.
-const ALLOWED_MODEL_VENDORS = ["google/", "recursive/"];
+const ALLOWED_MODEL_VENDORS = ["google/", "recursive/", "particle-ai/"];
+
+// Free OpenRouter vision fallback models whose upstream pool requires OpenRouter's free-model
+// training/data policy (`data_collection: "allow"`), as disclosed in AIPhotoConsentSheet & Privacy Policy.
+const OPENROUTER_ALLOW_DATA_COLLECTION_MODELS = new Set([
+  "particle-ai/particle-1:free",
+]);
 
 // Direct Google Cloud Vertex AI SLA fallback (enterprise DPA: no training / no retention).
 // Used when OpenRouter's free chain is rate-limited/unavailable and Vertex fallback is active.
@@ -104,6 +111,7 @@ const JSON_OBJECT_MODELS = new Set([
   "recursive/flint-v1.0:free",
   "google/gemma-4-31b-it:free",
   "google/gemma-4-26b-a4b-it:free",
+  "particle-ai/particle-1:free",
 ]);
 
 class RateLimitError extends Error {
@@ -467,8 +475,13 @@ function geminiBodyToOpenAI(body, { streaming, model }) {
     messages,
     temperature,
     stream: Boolean(streaming),
-    provider: { data_collection: "deny" },
+    provider: {
+      data_collection: OPENROUTER_ALLOW_DATA_COLLECTION_MODELS.has(model) ? "allow" : "deny",
+    },
   };
+  if (OPENROUTER_ALLOW_DATA_COLLECTION_MODELS.has(model)) {
+    openAIBody.reasoning = { effort: "minimal" };
+  }
   if (
     typeof gen.maxOutputTokens === "number" &&
     Number.isFinite(gen.maxOutputTokens) &&

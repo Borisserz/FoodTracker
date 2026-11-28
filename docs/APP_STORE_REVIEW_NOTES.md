@@ -20,7 +20,7 @@ Paste into App Store Connect → App Review Information → Notes.
 
 - AI photo / chat features show an explicit consent sheet before any upload, disclosing data sent, named partner AI providers, and a link to the Privacy Policy.
 - Consent can be revoked anytime in **AI Coach tab → Profile & Settings → Settings (gear) → AI Data & Photo Privacy**.
-- Backend: Firebase Cloud Functions proxy → OpenRouter (`data_collection: deny`, provider training/data collection disabled) → named partner AI models (Google and Recursive), with automatic fallback to Google Cloud Vertex AI (Gemini) when free vision pools are rate-limited.
+- Backend: Firebase Cloud Functions proxy → OpenRouter → named partner AI models (**Google** and **Recursive** with `data_collection: "deny"`, and `$0` fallback to **Particle AI** `particle-ai/particle-1:free` for vision when Google's free ZDR vision pool is rate-limited, which permits provider free-model training as explicitly disclosed in both the in-app consent sheet and Privacy Policy). Paid / Vertex AI fallbacks remain disabled (`0` cost).
 - **Apple Health (HealthKit) data is never sent to AI.**
 
 ## Account deletion
