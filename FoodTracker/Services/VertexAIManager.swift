@@ -475,17 +475,24 @@ final class VertexAIManager {
             let safeFats = max(0, aiResponse.fats ?? 0)
             let safeCarbs = max(0, aiResponse.carbs ?? 0)
 
-            let hasMicros = (aiResponse.omega3 ?? 0) > 0 || (aiResponse.calcium ?? 0) > 0 || (aiResponse.potassium ?? 0) > 0 || (aiResponse.magnesium ?? 0) > 0 || (aiResponse.iron ?? 0) > 0 || (aiResponse.vitaminC ?? 0) > 0 || (aiResponse.vitaminD ?? 0) > 0
-            let fallbackMicros = hasMicros
-                ? MicronutrientProfile.zero
-                : MicronutrientEstimator.estimate(
-                    name: resolvedName,
-                    calories: safeCalories,
-                    protein: safeProtein,
-                    fat: safeFats,
-                    carbs: safeCarbs,
-                    weight: safeWeight
-                )
+            let estimatedMicros = MicronutrientEstimator.estimate(
+                name: resolvedName,
+                calories: safeCalories,
+                protein: safeProtein,
+                fat: safeFats,
+                carbs: safeCarbs,
+                weight: safeWeight
+            )
+            let resolvedMicros = MicronutrientProfile.resolvingOmitted(
+                omega3: aiResponse.omega3,
+                calcium: aiResponse.calcium,
+                potassium: aiResponse.potassium,
+                magnesium: aiResponse.magnesium,
+                iron: aiResponse.iron,
+                vitaminC: aiResponse.vitaminC,
+                vitaminD: aiResponse.vitaminD,
+                fallback: estimatedMicros
+            )
 
             let item = FoodItem(
                 name: resolvedName,
@@ -494,13 +501,13 @@ final class VertexAIManager {
                 protein: safeProtein,
                 fats: safeFats,
                 carbs: safeCarbs,
-                omega3: hasMicros ? (aiResponse.omega3 ?? 0) : fallbackMicros.omega3,
-                calcium: hasMicros ? (aiResponse.calcium ?? 0) : fallbackMicros.calcium,
-                potassium: hasMicros ? (aiResponse.potassium ?? 0) : fallbackMicros.potassium,
-                magnesium: hasMicros ? (aiResponse.magnesium ?? 0) : fallbackMicros.magnesium,
-                iron: hasMicros ? (aiResponse.iron ?? 0) : fallbackMicros.iron,
-                vitaminC: hasMicros ? (aiResponse.vitaminC ?? 0) : fallbackMicros.vitaminC,
-                vitaminD: hasMicros ? (aiResponse.vitaminD ?? 0) : fallbackMicros.vitaminD
+                omega3: resolvedMicros.omega3,
+                calcium: resolvedMicros.calcium,
+                potassium: resolvedMicros.potassium,
+                magnesium: resolvedMicros.magnesium,
+                iron: resolvedMicros.iron,
+                vitaminC: resolvedMicros.vitaminC,
+                vitaminD: resolvedMicros.vitaminD
             )
             return .food(item)
         } catch {

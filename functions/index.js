@@ -30,7 +30,7 @@ const ALLOWED_APP_CHECK_APP_IDS = new Set(
 );
 const MAX_SCHEMA_BYTES = 16_384;
 const UPSTREAM_TIMEOUT_MS = 22000;
-const HEAVY_UPSTREAM_TIMEOUT_MS = 45000;
+const HEAVY_UPSTREAM_TIMEOUT_MS = 35000;
 const TOTAL_CHAIN_BUDGET_MS = 85000;
 const FATSECRET_TOTAL_BUDGET_MS = 22000;
 
@@ -56,11 +56,13 @@ let fatSecretAuthModeCache = null;
 let aiSettingsCache = null;
 const AI_SETTINGS_CACHE_TTL_MS = 60_000;
 
-// Text fallback chain ordered by live data_collection: "deny" (no-training) availability & JSON support.
+// Text fallback chain ordered by live data_collection: "deny" (no-training) availability & JSON support,
+// with $0 Particle AI fallback for heavy prompts (e.g. 7-day plan) when ZDR pools saturate/timeout.
 const TEXT_MODEL_CHAIN = [
   "recursive/flint-v1.0:free",
   "google/gemma-4-31b-it:free",
   "google/gemma-4-26b-a4b-it:free",
+  "particle-ai/particle-1:free",
 ];
 
 // Multimodal fallback chain for food/menu photos: ZDR models first, then $0 Particle AI free-tier vision fallback.
@@ -144,10 +146,7 @@ function hasImageContent(body) {
   );
 }
 
-function upstreamTimeoutForBody(body) {
-  if (hasImageContent(body)) {
-    return HEAVY_UPSTREAM_TIMEOUT_MS;
-  }
+function extractPromptStats(body) {
   const contents = Array.isArray(body?.contents) ? body.contents : [];
   let totalPromptChars = 0;
   let mentionsHeavyPlan = false;
@@ -166,6 +165,14 @@ function upstreamTimeoutForBody(body) {
       }
     }
   }
+  return { totalPromptChars, mentionsHeavyPlan };
+}
+
+function upstreamTimeoutForBody(body) {
+  if (hasImageContent(body)) {
+    return HEAVY_UPSTREAM_TIMEOUT_MS;
+  }
+  const { totalPromptChars, mentionsHeavyPlan } = extractPromptStats(body);
   const maxTokens = Number(body?.generationConfig?.maxOutputTokens || 0);
   if (totalPromptChars >= 600 || mentionsHeavyPlan || maxTokens >= 2000) {
     return HEAVY_UPSTREAM_TIMEOUT_MS;
@@ -233,13 +240,22 @@ function logUpstreamModelFailure(model, status, errText) {
 
 function modelChainForRequest(body, overrides = {}) {
   const isVision = hasImageContent(body);
-  const primary = isVision
+  let primary = isVision
     ? Array.isArray(overrides.visionModels) && overrides.visionModels.length > 0
       ? overrides.visionModels
       : VISION_MODEL_CHAIN
     : Array.isArray(overrides.textModels) && overrides.textModels.length > 0
       ? overrides.textModels
       : TEXT_MODEL_CHAIN;
+
+  // Heavy 7-day plan prompts consistently time out on recursive/flint-v1.0:free; defer it after
+  // faster candidates so users do not wait 35s before reaching Gemma-4 / Particle AI.
+  if (!isVision && extractPromptStats(body).mentionsHeavyPlan && primary.length > 1) {
+    const slowModel = "recursive/flint-v1.0:free";
+    if (primary.includes(slowModel)) {
+      primary = [...primary.filter((m) => m !== slowModel), slowModel];
+    }
+  }
 
   if (!overrides.allowPaidFallback) {
     return primary;

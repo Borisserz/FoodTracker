@@ -1651,8 +1651,7 @@ struct AgentCookingView: View {
     @Query private var users: [User]
     let recipe: AIChefRecipe
     @Binding var isFlowPresented: Bool
-    @State private var showCameraScanner = false
-    @State private var currentStepForCamera: RecipeStep? = nil
+    @State private var activeStepForCamera: RecipeStep? = nil
     @State private var didLogToDiary = false
     @State private var didSaveToMyRecipes = false
     
@@ -1725,7 +1724,8 @@ struct AgentCookingView: View {
                             }
 
                             Button(action: {
-                                HapticManager.shared.impact(style: .medium); currentStepForCamera = step; showCameraScanner = true
+                                HapticManager.shared.impact(style: .medium)
+                                activeStepForCamera = step
                             }) {
                                 HStack(spacing: 8) {
                                     Image(systemName: "camera.viewfinder")
@@ -1831,10 +1831,16 @@ struct AgentCookingView: View {
         }
         .navigationTitle("AI Chef Watching")
         .navigationBarTitleDisplayMode(.inline)
-        .fullScreenCover(isPresented: $showCameraScanner) {
-            if let step = currentStepForCamera {
-                AICameraScannerView(step: step, dishTitle: recipe.title, isPresented: $showCameraScanner)
-            }
+        .fullScreenCover(item: $activeStepForCamera) { step in
+            AICameraScannerView(
+                step: step,
+                dishTitle: recipe.title,
+                isPresented: Binding(
+                    get: { activeStepForCamera != nil },
+                    set: { if !$0 { activeStepForCamera = nil } }
+                )
+            )
+            .presentationBackground(.black)
         }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {

@@ -710,11 +710,26 @@ class AINutritionService {
         return nil
     }
 
-    func generateWeeklyPlan(targetCalories: Int, diet: String, complexity: String) async -> WeeklyMealPlan? {
+    private func weeklyPlanPrompt(
+        targetCalories: Int,
+        diet: String,
+        complexity: String,
+        dayIndices: [Int]
+    ) -> String {
         let safeDiet = Self.sanitizedPromptInput(diet, maxLength: 80)
         let safeComplexity = Self.sanitizedPromptInput(complexity, maxLength: 80)
-        let prompt = """
-        You are an elite nutritionist. Generate a 7-day meal plan (0 to 6) following these constraints:
+        let indicesList = dayIndices.map(String.init).joined(separator: ", ")
+        let isFullWeek = dayIndices.count == 7
+        let scopeLine = isFullWeek
+            ? "Generate a complete 7-day meal plan (dayIndex 0, 1, 2, 3, 4, 5, 6)."
+            : "Generate the remaining days for the 7-day meal plan: ONLY dayIndex [\(indicesList)] (\(dayIndices.count) day objects)."
+        let countRule = isFullWeek
+            ? "Ensure \"days\" has all 7 items (dayIndex 0 through 6) and 4 items for meals."
+            : "Ensure \"days\" contains all \(dayIndices.count) requested dayIndex items ([\(indicesList)]) and 4 items for meals."
+
+        return """
+        You are an elite nutritionist. \(scopeLine)
+        Constraints:
         - Target Calories per day: exactly \(targetCalories) kcal
         - Diet Type: \(safeDiet)
         - Cooking Complexity: \(safeComplexity)
@@ -725,7 +740,7 @@ class AINutritionService {
         {
           "days": [
              {
-               "dayIndex": Int (0-6),
+               "dayIndex": \(dayIndices.first ?? 0),
                "totalCalories": Int,
                "totalProtein": Int,
                "totalCarbs": Int,
@@ -747,52 +762,109 @@ class AINutritionService {
           ]
         }
         CRITICAL: Keep JSON keys and "type" values strictly in English ("Breakfast", "Lunch", "Dinner", "Snack"). Translate ONLY "title", "ingredients", and "instructions".
-        Do not include markdown tags. Only output the raw JSON. Ensure all arrays have 7 items for days, and 4 items for meals.
+        Do not include markdown tags. Only output the raw JSON. \(countRule)
         """
-        
-        if let dto = await fetchFromGemini(
-            prompt: prompt,
+    }
+
+    func generateWeeklyPlan(targetCalories: Int, diet: String, complexity: String) async -> WeeklyMealPlan? {
+        let initialPrompt = weeklyPlanPrompt(
+            targetCalories: targetCalories,
+            diet: diet,
+            complexity: complexity,
+            dayIndices: Array(0..<7)
+        )
+        guard let initialDTO = await fetchFromGemini(
+            prompt: initialPrompt,
             responseType: AIWeeklyPlanDTO.self,
             maxOutputTokens: 8192,
             responseSchema: Self.weeklyPlanSchema
-        ) {
-            let normalizedDays = Self.normalizedPlanDays(dto.days)
-            guard Self.isCompleteWeeklyPlan(normalizedDays) else { return nil }
-            let plan = WeeklyMealPlan(targetCalories: targetCalories, dietType: diet)
-
-            for dayDTO in normalizedDays {
-                let mealSumCals = dayDTO.meals.reduce(0) { $0 + $1.calories }
-                let mealSumProt = dayDTO.meals.reduce(0) { $0 + $1.protein }
-                let mealSumCarbs = dayDTO.meals.reduce(0) { $0 + $1.carbs }
-                let mealSumFat = dayDTO.meals.reduce(0) { $0 + $1.fat }
-                let day = MealPlanDay(
-                    dayIndex: dayDTO.dayIndex,
-                    totalCalories: dayDTO.meals.isEmpty ? dayDTO.totalCalories : mealSumCals,
-                    totalProtein: dayDTO.meals.isEmpty ? dayDTO.totalProtein : mealSumProt,
-                    totalCarbs: dayDTO.meals.isEmpty ? dayDTO.totalCarbs : mealSumCarbs,
-                    totalFat: dayDTO.meals.isEmpty ? dayDTO.totalFat : mealSumFat
-                )
-                
-                for mealDTO in dayDTO.meals {
-                    let meal = MealPlanItem(
-                        title: mealDTO.title,
-                        type: mealDTO.type,
-                        calories: mealDTO.calories,
-                        protein: mealDTO.protein,
-                        carbs: mealDTO.carbs,
-                        fat: mealDTO.fat,
-                        ingredients: mealDTO.ingredients,
-                        instructions: mealDTO.instructions,
-                        prepTimeMinutes: mealDTO.prepTimeMinutes
-                    )
-                    day.addMeal(meal)
-                }
-                
-                plan.addDay(day)
-            }
-            return plan
+        ) else {
+            return nil
         }
-        return nil
+
+        var daysByIndex: [Int: AIWeeklyPlanDayDTO] = [:]
+        for day in Self.normalizedPlanDays(initialDTO.days) where !day.meals.isEmpty {
+            daysByIndex[day.dayIndex] = day
+        }
+
+        var extraAttempts = 0
+        while !daysByIndex.isEmpty && daysByIndex.count < 7 && extraAttempts < 2 {
+            extraAttempts += 1
+            let missingIndices = (0..<7).filter { daysByIndex[$0] == nil }
+            let fillPrompt = weeklyPlanPrompt(
+                targetCalories: targetCalories,
+                diet: diet,
+                complexity: complexity,
+                dayIndices: missingIndices
+            )
+            guard let partialDTO = await fetchFromGemini(
+                prompt: fillPrompt,
+                responseType: AIWeeklyPlanDTO.self,
+                maxOutputTokens: 8192,
+                responseSchema: Self.weeklyPlanSchema
+            ) else {
+                break
+            }
+            let normalizedExtra = Self.normalizedPlanDays(partialDTO.days).filter { !$0.meals.isEmpty }
+            let missingSet = Set(missingIndices)
+            var addedCount = 0
+            for day in normalizedExtra where missingSet.contains(day.dayIndex) && daysByIndex[day.dayIndex] == nil {
+                daysByIndex[day.dayIndex] = day
+                addedCount += 1
+            }
+            // If an LLM returned unshifted 0..<k indices for the missing tail, map sequentially into missingIndices.
+            if addedCount == 0 && !normalizedExtra.isEmpty {
+                for (slotOffset, day) in normalizedExtra.prefix(missingIndices.count).enumerated() {
+                    let targetIndex = missingIndices[slotOffset]
+                    daysByIndex[targetIndex] = AIWeeklyPlanDayDTO(
+                        dayIndex: targetIndex,
+                        totalCalories: day.totalCalories,
+                        totalProtein: day.totalProtein,
+                        totalCarbs: day.totalCarbs,
+                        totalFat: day.totalFat,
+                        meals: day.meals
+                    )
+                    addedCount += 1
+                }
+            }
+            if addedCount == 0 { break }
+        }
+
+        let normalizedDays = (0..<7).compactMap { daysByIndex[$0] }
+        guard Self.isCompleteWeeklyPlan(normalizedDays) else { return nil }
+
+        let plan = WeeklyMealPlan(targetCalories: targetCalories, dietType: diet)
+        for dayDTO in normalizedDays {
+            let mealSumCals = dayDTO.meals.reduce(0) { $0 + $1.calories }
+            let mealSumProt = dayDTO.meals.reduce(0) { $0 + $1.protein }
+            let mealSumCarbs = dayDTO.meals.reduce(0) { $0 + $1.carbs }
+            let mealSumFat = dayDTO.meals.reduce(0) { $0 + $1.fat }
+            let day = MealPlanDay(
+                dayIndex: dayDTO.dayIndex,
+                totalCalories: dayDTO.meals.isEmpty ? dayDTO.totalCalories : mealSumCals,
+                totalProtein: dayDTO.meals.isEmpty ? dayDTO.totalProtein : mealSumProt,
+                totalCarbs: dayDTO.meals.isEmpty ? dayDTO.totalCarbs : mealSumCarbs,
+                totalFat: dayDTO.meals.isEmpty ? dayDTO.totalFat : mealSumFat
+            )
+
+            for mealDTO in dayDTO.meals {
+                let meal = MealPlanItem(
+                    title: mealDTO.title,
+                    type: mealDTO.type,
+                    calories: mealDTO.calories,
+                    protein: mealDTO.protein,
+                    carbs: mealDTO.carbs,
+                    fat: mealDTO.fat,
+                    ingredients: mealDTO.ingredients,
+                    instructions: mealDTO.instructions,
+                    prepTimeMinutes: mealDTO.prepTimeMinutes
+                )
+                day.addMeal(meal)
+            }
+
+            plan.addDay(day)
+        }
+        return plan
     }
 
     /// Normalizes LLM-emitted day indices (e.g. 1...7, duplicate, or unsorted days) to sequential 0...6 order.

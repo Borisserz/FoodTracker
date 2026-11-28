@@ -63,7 +63,7 @@ struct AIPhotoConsentSheet: View {
                                 icon: "network.badge.shield.half.filled",
                                 iconColor: EditorialPalette.forest,
                                 title: "Who processes it",
-                                detail: "Data is sent over encrypted HTTPS via FoodTracker's proxy to OpenRouter and named partner AI models (Google, Recursive, and Particle AI). Google and Recursive enforce zero data collection and no model training; fallback to Particle AI's free vision tier may allow provider model training."
+                                detail: "Data is sent over encrypted HTTPS via FoodTracker's proxy to OpenRouter and named partner AI models (Google, Recursive, and Particle AI). Google and Recursive enforce zero data collection and no model training; fallback to Particle AI's free tier may allow provider model training."
                             )
                             Rectangle()
                                 .fill(EditorialPalette.hairlineLight)
@@ -72,7 +72,7 @@ struct AIPhotoConsentSheet: View {
                                 icon: "lock.shield.fill",
                                 iconColor: EditorialPalette.emerald,
                                 title: "Privacy & control",
-                                detail: "Requests are minimized and Apple Health is never shared. Primary AI providers enforce no training or retention; Particle AI free vision fallback may log or train on requests under OpenRouter's free-tier policy. Revoke consent anytime in Settings → AI Data & Photo Privacy."
+                                detail: "Requests are minimized and Apple Health is never shared. Primary AI providers enforce no training or retention; Particle AI free-tier fallback may log or train on requests under OpenRouter's free-tier policy. Revoke consent anytime in Settings → AI Data & Photo Privacy."
                             )
                         }
                         .padding(16)

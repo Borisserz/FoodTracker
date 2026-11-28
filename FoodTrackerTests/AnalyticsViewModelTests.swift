@@ -98,6 +98,55 @@ final class AnalyticsViewModelTests: XCTestCase {
         try await Task.sleep(nanoseconds: 450_000_000)
         XCTAssertEqual(racedVM.summaries.count, 1, "Fast .day load must not be overwritten by slower cancelled .month load")
     }
+
+    func testReloadIncrementsRevisionAndReflectsNewlyLoggedFoodMicronutrients() async throws {
+        let today = Calendar.current.startOfDay(for: Date())
+        let summary = DailySummary(date: today)
+        container.mainContext.insert(summary)
+        try container.mainContext.save()
+
+        viewModel.loadData(for: .day)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        let revBefore = viewModel.refreshRevision
+        XCTAssertEqual(viewModel.summaries.first?.totalPotassium ?? -1, 0, accuracy: 0.01)
+
+        let draft = EditableFoodDraft(
+            name: "Atlantic Salmon",
+            baseWeight: 100,
+            baseCalories: 208,
+            baseProtein: 20,
+            baseFats: 13,
+            baseCarbs: 0,
+            baseOmega3: 2.1,
+            baseCalcium: 15,
+            basePotassium: 380,
+            baseMagnesium: 30,
+            baseIron: 0.8,
+            baseVitaminC: 1.0,
+            baseVitaminD: 11.0,
+            weight: 100
+        )
+        _ = MealSlotPersistence.persistWithSyncOps(
+            activeSlot: "Lunch",
+            activeDrafts: [draft],
+            hasModifiedActiveSlot: true,
+            draftsBySlot: [:],
+            dirtySlots: [],
+            summary: summary,
+            timestamp: Date(),
+            in: container.mainContext
+        )
+        try container.mainContext.save()
+
+        viewModel.loadData(for: .day)
+        try await Task.sleep(nanoseconds: 100_000_000)
+
+        XCTAssertGreaterThan(viewModel.refreshRevision, revBefore)
+        let loaded = try XCTUnwrap(viewModel.summaries.first)
+        XCTAssertEqual(loaded.totalOmega3, 2.1, accuracy: 0.01)
+        XCTAssertEqual(loaded.totalPotassium, 380.0, accuracy: 0.01)
+        XCTAssertEqual(loaded.totalVitaminD, 11.0, accuracy: 0.01)
+    }
 }
 
 private final class DelayedSummaryRepository: SummaryRepositoryProtocol, @unchecked Sendable {

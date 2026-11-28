@@ -114,11 +114,20 @@ struct AnalyticsTabView: View {
     @Environment(DIContainer.self) private var di
     @Environment(AppStateManager.self) private var appState
     @Query private var users: [User]
+    @Query(sort: \DailySummary.date, order: .reverse) private var observedSummaries: [DailySummary]
 
     @State private var viewModel: AnalyticsViewModel?
     @State private var globalPeriod: AnalyticsPeriod = .day
     @State private var bgPhase = 0.0
     @State private var activeCalendarDay = Calendar.current.startOfDay(for: Date())
+
+    private var liveNutritionSignature: String {
+        let totalFoodItems = observedSummaries.reduce(0) { acc, day in
+            acc + (day.meals ?? []).reduce(0) { $0 + ($1.foodItems ?? []).count }
+        }
+        let today = observedSummaries.first(where: { Calendar.current.isDateInToday($0.date) })
+        return "\(observedSummaries.count)-\(totalFoodItems)-\(today?.totalCalories ?? 0)-\(today?.totalPotassium ?? 0)-\(today?.totalPureWaterLiters ?? 0)"
+    }
 
     var body: some View {
         NavigationStack {
@@ -148,6 +157,9 @@ struct AnalyticsTabView: View {
                                 .onChange(of: globalPeriod) { _, newValue in
                                     viewModel?.loadData(for: newValue)
                                 }
+
+                            let _ = viewModel?.refreshRevision
+                            let _ = liveNutritionSignature
 
                             AIWeeklyInsightCard(summaries: viewModel?.summaries ?? [], user: user, period: globalPeriod)
                                 .id("metabolic_section")
@@ -180,6 +192,14 @@ struct AnalyticsTabView: View {
                             activeCalendarDay = Calendar.current.startOfDay(for: Date())
                             viewModel?.loadData(for: globalPeriod)
                             handleDeepLinkScrollIfNeeded(proxy: scrollProxy)
+                        }
+                        .onChange(of: appState.selectedTab) { _, newTab in
+                            guard newTab == 3 else { return }
+                            activeCalendarDay = Calendar.current.startOfDay(for: Date())
+                            viewModel?.loadData(for: globalPeriod)
+                        }
+                        .onChange(of: liveNutritionSignature) { _, _ in
+                            viewModel?.loadData(for: globalPeriod)
                         }
                         .onChange(of: scenePhase) { _, newPhase in
                             guard newPhase == .active else { return }

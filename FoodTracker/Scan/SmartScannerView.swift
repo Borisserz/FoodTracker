@@ -1160,6 +1160,8 @@ struct LiveCameraPreviewView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> VideoPreviewView {
         let view = VideoPreviewView()
+        view.backgroundColor = .black
+        view.isOpaque = true
         view.videoPreviewLayer.session = session
         view.videoPreviewLayer.videoGravity = .resizeAspectFill
         return view

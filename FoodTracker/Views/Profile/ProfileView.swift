@@ -1464,7 +1464,7 @@ struct AIPhotoPrivacySettingsView: View {
                             .fill(EditorialPalette.hairlineLight)
                             .frame(height: 0.5)
 
-                        Text("When enabled, downsampled photos you choose to analyze (meals, menus, cooking steps, or before/after progress photos) and the nutrition goals, logged meals, mood notes, or chat prompts needed for AI requests are sent over encrypted HTTPS via FoodTracker's proxy to OpenRouter and named partner AI models (Google, Recursive, and Particle AI). Google and Recursive enforce zero data collection and no model training; fallback to Particle AI's free vision tier may allow provider model training. Apple Health data is never sent to AI.")
+                        Text("When enabled, downsampled photos you choose to analyze (meals, menus, cooking steps, or before/after progress photos) and the nutrition goals, logged meals, mood notes, or chat prompts needed for AI requests are sent over encrypted HTTPS via FoodTracker's proxy to OpenRouter and named partner AI models (Google, Recursive, and Particle AI). Google and Recursive enforce zero data collection and no model training; fallback to Particle AI's free tier may allow provider model training. Apple Health data is never sent to AI.")
                             .font(.system(size: 13, weight: .regular, design: .rounded))
                             .foregroundStyle(EditorialPalette.inkSecondary)
                             .fixedSize(horizontal: false, vertical: true)

@@ -17,11 +17,12 @@ test("exports _test helpers and only FoodTracker Cloud Functions", () => {
   assert.equal(mod.deleteAccount, undefined);
 });
 
-test("model chains cover live named :free text and vision models with ZDR models prioritized before free vision fallback", () => {
+test("model chains cover live named :free text and vision models with ZDR models prioritized before Particle AI free fallback", () => {
   assert.deepEqual(t.TEXT_MODEL_CHAIN, [
     "recursive/flint-v1.0:free",
     "google/gemma-4-31b-it:free",
     "google/gemma-4-26b-a4b-it:free",
+    "particle-ai/particle-1:free",
   ]);
   assert.deepEqual(t.VISION_MODEL_CHAIN, [
     "google/gemma-4-31b-it:free",
@@ -91,6 +92,22 @@ test("modelChainForRequest chooses vision vs text chain and supports Firestore o
   assert.deepEqual(
     t.modelChainForRequest(imgReq, { visionModels: ["custom/vl:free"] }),
     ["custom/vl:free"]
+  );
+
+  const weeklyPlanReq = {
+    contents: [
+      {
+        role: "user",
+        parts: [{ text: "Generate a 7-day meal plan (0 to 6) with dayIndex and days" }],
+      },
+    ],
+  };
+  const weeklyChain = t.modelChainForRequest(weeklyPlanReq);
+  assert.equal(weeklyChain[0], "google/gemma-4-31b-it:free");
+  assert.ok(
+    weeklyChain.indexOf("particle-ai/particle-1:free") <
+      weeklyChain.indexOf("recursive/flint-v1.0:free"),
+    "Heavy 7-day plans must prioritize Particle AI before slow-timing-out recursive/flint-v1.0:free"
   );
 });
 
@@ -391,6 +408,7 @@ test("upstreamTimeoutForBody allocates extended budget for heavy weekly plan & v
   const visionMs = t.upstreamTimeoutForBody(visionPrompt);
 
   assert.ok(heavyMs > normalMs, "Heavy 7-day plan must receive higher timeout than short chat");
+  assert.ok(heavyMs <= 35000, "First heavy attempt must leave >=50s in the 85s total budget for fallback");
   assert.ok(visionMs >= heavyMs || visionMs >= 35000);
 });
 

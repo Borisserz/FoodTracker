@@ -688,6 +688,47 @@ final class VertexAIManagerTests: XCTestCase {
         XCTAssertNil(service.lastUserFacingError)
     }
 
+    func testAnalyzeFoodImageDetailedBackfillsOmittedMicronutrientsPartiallyProvidedByAI() async {
+        let mockProxy = MockGeminiProxyClient()
+        mockProxy.nextJSONString = #"""
+        {"isFood":true,"name":"Salmon Salad","weight":250,"calories":420,"protein":30,"fats":20,"carbs":18,"potassium":520}
+        """#
+        let manager = VertexAIManager(proxy: mockProxy, photoConsentProvider: { true })
+
+        let outcome = await manager.analyzeFoodImageDetailed(Self.makeSolidTestImage())
+        guard case .food(let item) = outcome else {
+            return XCTFail("Expected .food outcome")
+        }
+
+        XCTAssertEqual(item.potassium, 520.0, accuracy: 0.01)
+        XCTAssertGreaterThan(item.omega3, 0.5, "Omitted omega3 for salmon should fall back to MicronutrientEstimator")
+        XCTAssertGreaterThan(item.vitaminD, 1.0, "Omitted vitaminD for salmon should fall back to MicronutrientEstimator")
+        XCTAssertGreaterThan(item.calcium, 0.0, "Omitted calcium should fall back to MicronutrientEstimator")
+    }
+
+    func testGenerateWeeklyPlanBackfillsMissingDaysWhenFirstResponseIsPartial() async {
+        let mockProxy = MockGeminiProxyClient()
+        let dayJSON: (Int) -> String = { idx in
+            """
+            {"dayIndex":\(idx),"totalCalories":2100,"totalProtein":150,"totalCarbs":200,"totalFat":70,"meals":[{"title":"Meal \(idx)","type":"Breakfast","calories":500,"protein":35,"carbs":50,"fat":15,"ingredients":"Eggs","instructions":"Cook","prepTimeMinutes":10}]}
+            """
+        }
+        let firstFive = (0..<5).map(dayJSON).joined(separator: ",")
+        let remainingTwo = (5..<7).map(dayJSON).joined(separator: ",")
+        mockProxy.queuedJSONStrings = [
+            "{\"days\":[\(firstFive)]}",
+            "{\"days\":[\(remainingTwo)]}"
+        ]
+
+        let service = AINutritionService(proxy: mockProxy, consentProvider: { true })
+        let plan = await service.generateWeeklyPlan(targetCalories: 2100, diet: "Balanced", complexity: "Medium (30m)")
+
+        XCTAssertNotNil(plan)
+        XCTAssertEqual(mockProxy.textCallCount, 2)
+        let sortedDays = (plan?.days ?? []).sorted { $0.dayIndex < $1.dayIndex }
+        XCTAssertEqual(sortedDays.map(\.dayIndex), Array(0..<7))
+    }
+
     private static func makeSolidTestImage() -> UIImage {
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24))
         return renderer.image { ctx in
@@ -699,6 +740,7 @@ final class VertexAIManagerTests: XCTestCase {
 
 private final class MockGeminiProxyClient: GeminiProxyExecuting, @unchecked Sendable {
     var nextJSONString: String = "{}"
+    var queuedJSONStrings: [String] = []
     var nextTextString: String = "ok"
     var nextError: Error?
     private(set) var textCallCount = 0
@@ -715,7 +757,8 @@ private final class MockGeminiProxyClient: GeminiProxyExecuting, @unchecked Send
         textCallCount += 1
         lastResponseSchema = responseSchema
         if let nextError { throw nextError }
-        let data = Data(nextJSONString.utf8)
+        let raw = queuedJSONStrings.isEmpty ? nextJSONString : queuedJSONStrings.removeFirst()
+        let data = Data(raw.utf8)
         return try JSONDecoder().decode(T.self, from: data)
     }
 

@@ -2976,8 +2976,8 @@ struct SmartAddFoodView: View {
         }
         if results.isEmpty {
             results = [
-                FoodItem(name: "Grilled Chicken Breast", weight: 150, calories: 240, protein: 31, fats: 3.6, carbs: 0),
-                FoodItem(name: "Avocado Toast", weight: 120, calories: 220, protein: 5, fats: 12, carbs: 20)
+                LocalFoodEntry(id: "fallback_chicken_breast", name: "Grilled Chicken Breast", calories: 160, protein: 20.6, fat: 2.4, carbs: 0, category: "meat").toFoodItem(weight: 150),
+                LocalFoodEntry(id: "fallback_avocado_toast", name: "Avocado Toast", calories: 183, protein: 4.2, fat: 10.0, carbs: 16.7, category: "meals").toFoodItem(weight: 120)
             ]
         }
         cachedAvailableFoods = results
