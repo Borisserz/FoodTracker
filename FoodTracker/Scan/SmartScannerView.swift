@@ -42,6 +42,12 @@ struct SmartScannerView: View {
     @State private var isDataScannerUnavailable = false
     @State private var pendingPhotoConsentRequest: PendingPhotoConsentRequest? = nil
 
+    #if DEBUG
+    private var isShowcaseScannerDemo: Bool {
+        ProcessInfo.processInfo.arguments.contains("-uiTestingAppStoreScannerDemo")
+    }
+    #endif
+
     enum ScannerMode { case barcode, mealAI, menuAI }
 
     private struct PendingPhotoConsentRequest: Identifiable {
@@ -104,6 +110,39 @@ struct SmartScannerView: View {
                     barcodeUnavailableFallbackView
                 }
             } else {
+                #if DEBUG
+                if isShowcaseScannerDemo {
+                    Color.black
+                        .overlay {
+                            GeometryReader { geo in
+                                Image("meal_cover_lunch")
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: geo.size.width, height: geo.size.height)
+                                    .clipped()
+                            }
+                        }
+                        .ignoresSafeArea()
+                        .overlay {
+                            ARFoodHUDOverlay()
+                        }
+                } else {
+                    LiveCameraPreviewView(session: cameraManager.session)
+                        .ignoresSafeArea()
+                        .overlay {
+                            if selectedMode == .mealAI && !cameraManager.isPermissionDenied && !cameraManager.isCameraUnavailable {
+                                ARFoodHUDOverlay()
+                            }
+                        }
+                        .onAppear {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                                guard selectedMode == .mealAI || selectedMode == .menuAI else { return }
+                                cameraManager.checkPermissionAndStart()
+                            }
+                        }
+                        .onDisappear { cameraManager.stop() }
+                }
+                #else
                 LiveCameraPreviewView(session: cameraManager.session)
                     .ignoresSafeArea()
                     .overlay {
@@ -118,6 +157,7 @@ struct SmartScannerView: View {
                         }
                     }
                     .onDisappear { cameraManager.stop() }
+                #endif
             }
 
             if selectedMode == .barcode && !isBarcodePermissionDenied && (canUseDataScanner || canUseAVBarcodeFallback) {
@@ -210,6 +250,41 @@ struct SmartScannerView: View {
                         }
                     }
                 } else {
+                    #if DEBUG
+                    if isShowcaseScannerDemo {
+                        EmptyView()
+                    } else if cameraManager.isPermissionDenied {
+                        cameraPermissionFallbackView
+                    } else if cameraManager.isCameraUnavailable {
+                        VStack(spacing: 14) {
+                            Image(systemName: "video.slash.fill")
+                                .font(.system(size: 36))
+                                .foregroundColor(.themeOrange)
+                            Text("Camera Unavailable")
+                                .font(.headline)
+                                .foregroundColor(.white)
+                            Text("Choose a photo from your library to analyze with AI.")
+                                .font(.subheadline)
+                                .foregroundColor(.white.opacity(0.8))
+                                .multilineTextAlignment(.center)
+                            PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                                Label("Choose from Library", systemImage: "photo.on.rectangle")
+                                    .font(.subheadline.bold())
+                                    .foregroundColor(.black)
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 10)
+                                    .background(Color.white)
+                                    .clipShape(Capsule())
+                            }
+                            .disabled(isAnalyzingAI)
+                        }
+                        .padding(.horizontal, 32)
+                    } else if selectedMode == .mealAI {
+                        cameraHint(icon: "viewfinder", text: "Point at your meal\nand snap a photo")
+                    } else if selectedMode == .menuAI {
+                        cameraHint(icon: "text.book.closed.fill", text: "Scan a restaurant menu\nto get smart choices")
+                    }
+                    #else
                     if cameraManager.isPermissionDenied {
                         cameraPermissionFallbackView
                     } else if cameraManager.isCameraUnavailable {
@@ -241,11 +316,54 @@ struct SmartScannerView: View {
                     } else if selectedMode == .menuAI {
                         cameraHint(icon: "text.book.closed.fill", text: "Scan a restaurant menu\nto get smart choices")
                     }
+                    #endif
                 }
 
                 Spacer()
 
-                VStack(spacing: 24) {
+                VStack(spacing: 18) {
+                    #if DEBUG
+                    if isShowcaseScannerDemo {
+                        VStack(spacing: 10) {
+                            HStack(spacing: 10) {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(Color(red: 0.18, green: 0.90, blue: 0.62))
+                                Text("Wild Salmon & Avocado Bowl")
+                                    .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                Spacer()
+                                Text("620 kcal")
+                                    .font(.system(size: 13.5, weight: .heavy, design: .rounded))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background(Color.themePink)
+                                    .clipShape(Capsule())
+                            }
+                            HStack(spacing: 14) {
+                                Label("42g Protein", systemImage: "bolt.fill")
+                                    .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.50))
+                                Label("36g Carbs", systemImage: "leaf.fill")
+                                    .foregroundStyle(Color(red: 0.18, green: 0.90, blue: 0.62))
+                                Label("26g Fats", systemImage: "drop.fill")
+                                    .foregroundStyle(Color(red: 1.0, green: 0.68, blue: 0.18))
+                                Spacer()
+                            }
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        }
+                        .padding(16)
+                        .background(.ultraThinMaterial)
+                        .background(Color.black.opacity(0.55))
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                        )
+                        .padding(.horizontal, 20)
+                    }
+                    #endif
                     ScannerModePicker(selectedMode: $selectedMode)
 
                     HStack {
@@ -362,6 +480,12 @@ struct SmartScannerView: View {
             }
         }
         .onAppear {
+            #if DEBUG
+            if isShowcaseScannerDemo {
+                selectedMode = .mealAI
+                return
+            }
+            #endif
             barcodePermissionStatus = AVCaptureDevice.authorizationStatus(for: .video)
             startScanWorkItem?.cancel()
             let work = DispatchWorkItem { [self] in

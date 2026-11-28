@@ -518,6 +518,13 @@ struct AIChefStudioView: View {
             }
             .navigationTitle("AI Chef")
             .onAppear {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-uiTestingOpenProtocol"),
+                   selectedSavedPlan == nil,
+                   let firstPlan = savedPlans.first {
+                    selectedSavedPlan = firstPlan
+                }
+                #endif
                 TrackingManager.shared.track(.featureDiscovered(feature: "ai_chef_studio"))
                 guard !reduceMotion else { return }
                 withAnimation(.easeInOut(duration: 8.0).repeatForever(autoreverses: true)) {

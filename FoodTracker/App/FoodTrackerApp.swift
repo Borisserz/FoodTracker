@@ -276,6 +276,7 @@ struct ContentView: View {
     @Environment(\.modelContext) private var context
     @Query private var users: [User]
     @AppStorage("hasCompletedOnboarding_v2") private var hasCompletedOnboarding = false
+    @State private var didConfigureDebugShowcase = false
 
     var body: some View {
         Group {
@@ -339,13 +340,21 @@ struct ContentView: View {
             }
         }
         .onAppear {
+            #if DEBUG
+            if !didConfigureDebugShowcase {
+                didConfigureDebugShowcase = true
+                DebugShowcaseSeeder.configureIfNeeded(in: context, appState: appState)
+            }
+            #endif
             initializeUserIfNeeded()
             SpotlightTourManager.shared.startTourIfNeeded()
             if !ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-uiTesting") }) {
                 Task { await ReminderNotificationScheduler.syncOnAppActive() }
             }
 
-            if let user = users.first, user.isHealthKitEnabled {
+            if let user = users.first,
+               user.isHealthKitEnabled,
+               !ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-uiTesting") }) {
                 Task {
                     try? await HealthKitManager.shared.requestAuthorization()
                 }

@@ -1,93 +1,94 @@
-# App Store Metadata & Description - FoodTracker
+# App Store Metadata & ASO Guide - FoodTracker
 
-This document contains the optimized metadata and description for the App Store, highlighting new features such as interactive Home Screen widgets, the AI Chef, and multimodal meal/menu scanning.
+This document contains the ASO-optimized metadata, descriptions, and localization matrices for Apple App Store Connect (`Bundle ID: com.borisdev.FoodTracker2026`, `App Store ID: 6778506345`, `iPhone-only / TARGETED_DEVICE_FAMILY = "1"`).
 
-**Monetization:** FoodTracker is 100% free. Do not configure In-App Purchases or subscriptions in App Store Connect for this build. Do not mention prices in the description.
+**Monetization:** FoodTracker is 100% free (no In-App Purchases or subscriptions in v1.0 build 2). Do not mention prices, `"free"`, `"#1"`, or medical diagnosis claims in store copy.
 
-**Storefront locales for this release:** English + Russian (primary quality). Other in-app localizations may be present in the binary.
-
-**App Store ID:** `6778506345` (FoodTracker). Companion WorkoutTracker promo uses `6774895106` — do not confuse them.
+**Storefront locales in binary (`Localizable.xcstrings`):** `en`, `ru`, `de`, `es`, `fr`, `it`, `pt-PT`.
+- Primary editorial storefronts: `English (U.S.)` & `Russian`
+- Bonus App Store indexing & native localizations: `English (U.K.)`, `Spanish (Mexico)` (cross-indexed in US App Store), `German`, `Spanish (Spain)`, `French`, `Italian`, `Portuguese (Portugal)`
 
 **Review notes:** copy from [`docs/APP_STORE_REVIEW_NOTES.md`](docs/APP_STORE_REVIEW_NOTES.md).
 
 ---
 
-## 🏷️ App Store Connect Metadata
+## ASO Metadata (Zero Word Duplication, Exact Limits)
 
-### English (US / Primary)
-* **App Name (<= 30 chars):** `FoodTracker: AI Food & Macros` (29 chars)
-* **Subtitle (<= 30 chars):** `Meal Scanner, Coach & Widgets` (29 chars)
-* **Keywords (<= 100 chars):** `calorie,counter,macro,tracker,diet,food,scanner,ai,keto,fasting,nutrition,water,weight` (86 chars, no spaces)
+### 1. English (U.S.) — Primary
+* **App Name (`30/30` chars):** `FoodTracker: AI Calorie & Diet`
+* **Subtitle (`30/30` chars):** `Macro Scanner, Fasting & Coach`
+* **Keywords (`100/100` chars, no spaces):** `counter,nutrition,meal,plan,keto,recipe,weight,loss,water,hydration,menu,barcode,protein,carb,widget`
+* **Promotional Text (`150/170` chars):** `Snap any plate or restaurant menu with AI, follow live fasting phases, log meals in seconds, and track hydration from interactive Home Screen widgets.`
 
-### Русский (Russian)
-#### 1. Название приложения (App Name)
-* **Лимит:** до 30 символов
-* **Вариант 1:** `FoodTracker: ИИ Сканер и Меню` (29 символов) — *Рекомендуется*
-* **Вариант 2:** `FoodTracker: ИИ Трекер Калорий` (30 символов)
+### 2. Russian (Russia / CIS)
+* **App Name (`29/30` chars):** `FoodTracker: Калории и БЖУ ИИ`
+* **Subtitle (`27/30` chars):** `Сканер еды, рецепты и диеты`
+* **Keywords (`100/100` chars, no spaces):** `счетчик,подсчет,трекер,похудение,дневник,питания,меню,фастинг,голодание,кето,вода,вес,белок,штрихкод`
+* **Promotional Text (`161/170` chars):** `Наведите камеру на блюдо или меню ресторана — ИИ оценит калории и БЖУ. Интервальное голодание, рецепты из продуктов дома, виджеты и синхронизация с Apple Health.`
 
-#### 2. Подзаголовок (Subtitle)
-* **Лимит:** до 30 символов
-* **Вариант 1:** `ИИ-трекер, меню и виджеты` (25 символов) — *Рекомендуется*
-* **Вариант 2:** `Виджеты на экране, ИИ сканер` (28 символов)
+### 3. Additional Locales & US Cross-Localization Matrix
 
-#### 3. Ключевые слова (Keywords)
-* **Лимит:** до 100 символов (App Store Connect измеряет лимит в символах, без пробелов)
-* **Строка:** `калории,трекер,бжу,диета,еда,меню,ии,сканер,кето,вес,вода`
-* **Размер:** 57 символов / 104 байта (безопасно укладывается в лимит 100 символов, без пробелов)
+| App Store Locale | Name (`<= 30`) | Subtitle (`<= 30`) | Keywords (`<= 100`, zero duplicates / zero spaces) |
+| :--- | :--- | :--- | :--- |
+| **English (U.K.)** *(UK + global spillover)* | `FoodTracker: Macro & Calorie` (`28`) | `Meal Tracker, AI Chef & Diet` (`28`) | `counting,diary,kcal,slimming,intermittent,ketogenic,deficit,healthy,eating,fitness,watch,sync,fast` (`98`) |
+| **Spanish (Mexico)** *(Cross-indexed in US App Store!)* | `FoodTracker: Calorías y Dieta` (`29`) | `Contador Macros, Ayuno y Menú` (`29`) | `comida,escaner,recetas,bajar,peso,proteina,hidratacion,agua,nutricion,codigo,barras,imc,keto,salud` (`98`) |
+| **German (`DE`)** | `FoodTracker: Kalorien & Makros` (`30`) | `KI Essens-Scanner & Fasten` (`26`) | `zähler,kalorienzähler,diät,abnehmen,ernährung,rezepte,keto,protein,wasser,gewicht,barcode,plan` (`94`) |
+| **French (`FR`)** | `FoodTracker: Calories & Macro` (`29`) | `Scanner Repas IA & Jeûne` (`24`) | `compteur,régime,nutrition,perte,poids,recettes,keto,protéines,eau,hydratation,menu,code-barres` (`94`) |
+| **Italian (`IT`)** | `FoodTracker: Calorie e Macro` (`28`) | `Scanner Pasti IA e Digiuno` (`26`) | `contacalorie,dieta,dimagrire,nutrizione,ricette,cheto,proteine,acqua,peso,codice,barre,piani` (`92`) |
+| **Portuguese (`PT-PT`)** | `FoodTracker: Calorias e Macros` (`30`) | `Scanner Refeições IA e Jejum` (`28`) | `contador,dieta,emagrecer,nutrição,receitas,cetogénica,proteína,água,peso,código,barras,saúde` (`92`) |
 
 ---
 
-## 🇺🇸 English App Store Description (No Emojis)
+## English (U.S.) App Store Description (No Emojis)
 
-Take control of your diet and achieve your goals with FoodTracker. Your body is a reflection of your nutrition, and our AI-powered nutrition coach is here to guide you every step of the way.
-Whether your goal is to burn fat, keep your current shape, or build lean muscle, FoodTracker personalizes your journey.
+Take control of your nutrition and build lasting habits with FoodTracker — an AI-powered calorie counter, macro tracker, and kitchen companion designed around speed and clarity.
+
+Whether your goal is weight loss, maintenance, or lean muscle gain, FoodTracker adapts daily calorie and macro targets around your activity, workouts, and schedule.
 
 KEY FEATURES:
-• AI Nutrition Coach: Get instant feedback and personalized macro targets tailored to your goals.
-• Goal-Oriented Plans: Tailored targets for "Lose Weight", "Maintain", or "Build Muscle".
-• AI Meal Scanner: Snap photos of your meals for fast food recognition, portion estimation, and estimated macro breakdowns.
-• Barcode Scanner: Scan packaged food barcodes with built-in VisionKit recognition connected to global food databases.
-• Restaurant Menu Hacker: Analyze restaurant menus by camera to get smart recommendations matching your remaining daily macro goals.
-• AI Chef Studio: Generate personalized recipes based on ingredients in your fridge, organize pre-cooking checklists, and follow interactive step-by-step cooking guides.
-• Interactive Widgets: Manage your hydration, track macro rings, check your metabolic score, or tick off shopping list items directly from your home screen.
-• Intermittent Fasting: Track fasting windows with live biological phase progress, from blood sugar stabilization to fat burning and ketosis.
-• Apple HealthKit Sync: Two-way Apple Health integration automatically imports Apple Watch activity and steps while writing logged water and nutrition energy back to Apple Health.
-• WorkoutTracker Companion Sync: Optional integration via shared App Group lets workouts logged in WorkoutTracker automatically adjust your daily calorie budget in FoodTracker.
-• Easy Logging & Deep Analytics: Track your daily food intake quickly and understand your nutrition with detailed insights and charts.
-
-Start your journey today and build sustainable nutrition habits!
+• AI Plate & Menu Scanner: Snap a photo of any home-cooked dish or restaurant menu. AI estimates portions, calories, protein, fats, and carbs — and highlights menu options that best match your remaining macro budget.
+• Fast Barcode & Database Logging: Scan packaged foods with built-in VisionKit barcode recognition or stage multiple items together from curated global nutrition databases.
+• AI Coach & Daily Review: Get instant feedback on today's calorie balance, macro gaps, micronutrient focus, and practical next-meal suggestions.
+• AI Chef Studio: Turn ingredients already in your fridge into macro-balanced recipes with step-by-step cooking guides, checklists, and plating tips.
+• Custom 7-Day Meal Protocols: Build adaptive weekly nutrition plans tailored to Balanced, High-Protein, Keto, or Mediterranean preferences with one-tap grocery lists.
+• Intermittent Fasting & Phases: Track fasting windows (14:10, 16:8, 18:6, OMAD, or custom schedules) with live metabolic phase indicators and Lock Screen / Dynamic Island Live Activities.
+• Interactive Home Screen Widgets: Log water intake (+250 ml), monitor macro rings, check fasting timers, or check off shopping list items without opening the app.
+• Micronutrients & Hydration Coach: Track potassium, magnesium, iron, fiber, vitamins, and daily fluid balance alongside clear Day, Week, and Month trends.
+• Apple Health & Ecosystem Sync: Two-way Apple HealthKit integration automatically syncs active energy burned, steps, body weight, consumed calories, and water — plus optional local sync with companion app WorkoutTracker.
+• Private by Design: Your food logs sync across your devices via your personal iCloud account, and Apple Health data is never sent to third-party AI providers.
 
 ---
 
-## 🇷🇺 Russian App Store Description (With Emojis)
+## Russian App Store Description (Structured with Emojis)
 
-Встречайте FoodTracker — ваш персональный ИИ-коуч по питанию и шеф-повар прямо в кармане. Забудьте о рутинном подсчете калорий вручную. Мы объединили продвинутое компьютерное зрение ИИ, интерактивные виджеты и полную экосистему здоровья, чтобы сделать ваш путь к идеальной форме легким и увлекательным.
+Встречайте FoodTracker — ваш умный дневник питания, счётчик калорий, ИИ-нутрициолог и шеф-повар на каждый день. Забудьте о долгом ручном поиске граммовок: мы объединили компьютерное зрение ИИ, интерактивные виджеты и синхронизацию с Apple Health в одном лёгком приложении.
 
-🌟 КЛЮЧЕВЫЕ ФУНКЦИИ:
+🌟 КЛЮЧЕВЫЕ ВОЗМОЖНОСТИ:
 
-📸 МУЛЬТИМОДАЛЬНЫЙ ИИ-СКАНЕР
-• Сканер тарелки (AI Meal Scanner): Просто наведите камеру на блюдо. ИИ мгновенно определит его, оценит вес в граммах и оценит ориентировочные калории, белки, жиры и углеводы.
-• Взломщик меню (Menu Hacker): Сфотографируйте меню в любом ресторане. ИИ сопоставит блюда с вашими личными целями на сегодня и выделит их: «Идеально» (рекомендуется), «Осторожно» или «Избегать».
-• Сверхбыстрый сканер штрихкодов: Сканируйте упаковки продуктов с помощью встроенной системы VisionKit с автоподключением к глобальным базам данных.
+📸 ИИ-СКАНЕР БЛЮД И МЕНЮ РЕСТОРАНОВ
+• Сканер тарелки по фото: Наведите камеру на готовое блюдо — ИИ определит состав, оценит порцию в граммах и рассчитает ориентировочные калории и БЖУ.
+• Ассистент меню (Menu Hacker): Сфотографируйте меню в кафе или ресторане — ИИ сравнит блюда с вашим остатком калорий и белка на день и подскажет лучшие варианты.
+• Мгновенный сканер штрихкодов: Сканируйте упаковки продуктов встроенной камерой VisionKit с поддержкой глобальных и офлайн-баз питания.
 
-👨‍🍳 ВАШ ЛИЧНЫЙ ИИ ШЕФ-ПОВАР
-• Умный генератор рецептов: Расскажите ИИ, какие продукты остались в холодильнике, и он создаст индивидуальный рецепт, который идеально впишется в ваши оставшиеся макронутриенты.
-• Чек-лист «Mise en Place»: Подготовьте все ингредиенты заранее с интерактивным списком до начала готовки.
-• Пошаговый режим приготовления: Готовьте с комфортом благодаря пошаговому гиду, ИИ-подсказкам по процессу и секретам ресторанной сервировки (Art of Plating).
-• 7-дневный протокол питания: Создайте индивидуальное недельное меню под ваши цели (Кето, Средиземноморская, Высокобелковая диета) в один тап.
+👨‍🍳 ИИ ШЕФ-ПОВАР И 7-ДНЕВНЫЕ ПЛАНЫ
+• Рецепты из холодильника: Укажите продукты, которые есть дома — ИИ соберёт рецепт точно под ваши оставшиеся калории, белки, жиры и углеводы.
+• Чек-лист и пошаговый режим готовки: Удобная подготовка ингредиентов, пошаговые инструкции, таймеры и советы по подаче.
+• Недельный протокол питания: Создавайте 7-дневные планы под ваши цели (баланс, высокий белок, кето, средиземноморская диета) и формируйте список покупок в одно касание.
 
-📲 ИНТЕРАКТИВНЫЕ ВИДЖЕТЫ НА ЭКРАНЕ
-Управляйте питанием, не открывая приложение, с помощью интерактивных виджетов прямо на домашнем экране iOS:
-• Интерактивный трекер воды: Добавляйте выпитую воду (+250 мл) в один клик.
-• Кольца макронутриентов: Живые концентрические кольца БЖУ и калорий, обновляющиеся в реальном времени.
-• Метаболический счет: Динамический индикатор вашего метаболического состояния на главном экране.
-• Записка-стикер списка покупок: Отмечайте купленные продукты прямо на виджете-стикере.
+🤖 ПРОАКТИВНЫЙ ИИ-КОУЧ
+• Разбор дня в один тап: Получайте понятную сводку по дефициту или профициту калорий, балансу макросов и рекомендациям на следующий приём пищи.
 
-⚡ ПОЛНАЯ СИНХРОНИЗАЦИЯ И ЭКОСИСТЕМА
-• Связь с WorkoutTracker: Полная интеграция через общий App Group. Сожженные на тренировках калории автоматически увеличивают ваш лимит питания в FoodTracker.
-• Двусторонняя интеграция с Apple HealthKit: Автоматический импорт шагов и активности с Apple Watch и запись потребленной воды и энергии обратно в Apple Health.
+⏳ ИНТЕРВАЛЬНОЕ ГОЛОДАНИЕ (ФАСТИНГ)
+• Удобные протоколы 16:8, 14:10, 18:6, OMAD и гибкий таймер.
+• Живые фазы (сахар в крови, сжигание жира, кетоз) с отображением на экране блокировки и Dynamic Island через Live Activities.
 
-🧬 ГЛУБОКАЯ НУТРИЦИОЛОГИЯ И ФАСТИНГ
-• Фазы метаболизма: Отслеживайте интервальное голодание с визуализацией биологических фаз (нормализация сахара, сжигание жира, кетоз, аутофагия).
-• Контроль микронутриентов: Отслеживайте Omega-3, калий, магний, железо и ключевые витамины.
-• Игровая система достижений: Зарабатывайте интерактивные 3D-голографические значки за регулярность и достижение целей.
+💧 ГИДРАТАЦИЯ, МИКРОНУТРИЕНТЫ И АНАЛИТИКА
+• Контролируйте воду, калий, магний, железо, клетчатку и ключевые витамины на наглядных графиках по дням, неделям и месяцам.
+
+📲 ИНТЕРАКТИВНЫЕ ВИДЖЕТЫ И СИНХРОНИЗАЦИЯ
+• Виджеты рабочего экрана: Отмечайте воду (+250 мл), следите за кольцами БЖУ, таймером фастинга и списком покупок прямо с экрана «Домой».
+• Двусторонняя синхронизация с Apple Health: Автоматически учитывайте шаги и сожжённые с Apple Watch калории и записывайте питание и воду обратно в «Здоровье».
+• Поддержка WorkoutTracker: При наличии установленного приложения WorkoutTracker калории тренировок и вода синхронизируются локально на устройстве через общий App Group.
+
+🔒 ПРИВАТНОСТЬ И ДАННЫЕ
+• История питания синхронизируется через ваш личный iCloud, а данные Apple Health никогда не передаются сторонним ИИ-сервисам.

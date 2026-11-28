@@ -341,8 +341,135 @@ final class FoodTrackerUITests: XCTestCase {
         XCTAssertTrue(search.isHittable)
     }
 
+    func testCaptureAppStoreShowcaseScreens() throws {
+        let baseArgs = ["-uiTestingSkipOnboarding", "-uiTestingDisableSpotlight", "-uiTestingAppStoreSeed"]
+
+        // Launch A: Home, Foods, AI Chef, Analytics, AI Coach, Ecosystem, and HUD Quick Log
+        let app = XCUIApplication()
+        app.launchArguments = baseArgs
+        app.launch()
+
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 12.0))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        saveShowcaseShot("01_home", app: app)
+
+        tabBar.buttons.element(boundBy: 1).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+        saveShowcaseShot("07_foods_and_diets", app: app)
+
+        tabBar.buttons.element(boundBy: 2).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+        saveShowcaseShot("05_ai_chef_studio", app: app)
+
+        tabBar.buttons.element(boundBy: 3).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        saveShowcaseShot("09_analytics_top", app: app)
+
+        let weekButton = app.buttons["Week"]
+        if weekButton.waitForExistence(timeout: 2.0) && weekButton.isHittable {
+            weekButton.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+            saveShowcaseShot("09_analytics_week", app: app)
+        }
+        let dayButton = app.buttons["Day"]
+        if dayButton.waitForExistence(timeout: 2.0) && dayButton.isHittable {
+            dayButton.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        }
+        app.swipeUp()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        saveShowcaseShot("09_analytics_hydration", app: app)
+
+        tabBar.buttons.element(boundBy: 4).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+        saveShowcaseShot("04_ai_coach", app: app)
+
+        app.swipeUp()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        saveShowcaseShot("10_more_ecosystem", app: app)
+
+        let healthBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apple Health")).firstMatch
+        if healthBtn.waitForExistence(timeout: 2.0) && healthBtn.isHittable {
+            healthBtn.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+            saveShowcaseShot("10_apple_health", app: app)
+        }
+
+        tabBar.buttons.element(boundBy: 0).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        let burnedButton = app.buttons["Burned"]
+        if burnedButton.waitForExistence(timeout: 3.0) && burnedButton.isHittable {
+            burnedButton.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+            saveShowcaseShot("10_burned_health", app: app)
+            let eatenButton = app.buttons["Eaten"]
+            if eatenButton.exists && eatenButton.isHittable { eatenButton.tap() }
+        }
+
+        let search = app.buttons["home_spotlight_search_button"]
+        XCTAssertTrue(search.waitForExistence(timeout: 8.0))
+        if !search.isHittable { app.swipeDown() }
+        search.tap()
+
+        let field = app.textFields["hud_quick_log_search_field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 6.0))
+        field.tap()
+        field.typeText("salmon\n")
+
+        let row0 = app.buttons["hud_quick_log_add_row_0"]
+        let row100 = app.buttons["hud_quick_log_add_row_100"]
+        var addRow = row100
+        let deadline = Date().addingTimeInterval(8.0)
+        while Date() < deadline {
+            if row0.exists { addRow = row0; break }
+            if row100.exists { addRow = row100; break }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        XCTAssertTrue(addRow.waitForExistence(timeout: 2.0))
+        addRow.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        saveShowcaseShot("03_hud_quick_log", app: app)
+
+        // Launch B: AI Meal Vision Scanner showcase
+        let scannerApp = XCUIApplication()
+        scannerApp.launchArguments = baseArgs + ["-uiTestingAppStoreScannerDemo"]
+        scannerApp.launch()
+        let fab = scannerApp.buttons["home_quick_add_fab"]
+        XCTAssertTrue(fab.waitForExistence(timeout: 10.0))
+        fab.tap()
+        let scanBtn = scannerApp.buttons["speed_dial_scan_barcode"]
+        XCTAssertTrue(scanBtn.waitForExistence(timeout: 5.0))
+        scanBtn.tap()
+        let closeBtn = scannerApp.buttons["scanner_close_button"]
+        XCTAssertTrue(closeBtn.waitForExistence(timeout: 8.0))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+        saveShowcaseShot("02_smart_scanner", app: scannerApp)
+
+        // Launch C: 7-Day AI Weekly Protocol
+        let protocolApp = XCUIApplication()
+        protocolApp.launchArguments = baseArgs + ["-uiTestingShowcaseTab=2", "-uiTestingOpenProtocol"]
+        protocolApp.launch()
+        let protocolHeader = protocolApp.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Protocol")).firstMatch
+        _ = protocolHeader.waitForExistence(timeout: 8.0)
+        RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+        saveShowcaseShot("06_weekly_protocol", app: protocolApp)
+
+        // Launch D: Intermittent Fasting live ring
+        let fastingApp = XCUIApplication()
+        fastingApp.launchArguments = baseArgs + ["-uiTestingShowcaseAction=fasting"]
+        fastingApp.launch()
+        RunLoop.current.run(until: Date().addingTimeInterval(2.5))
+        saveShowcaseShot("08_intermittent_fasting", app: fastingApp)
+    }
+
     private func saveShot(_ name: String, app: XCUIApplication) {
         let url = URL(fileURLWithPath: "/tmp/ft-ui-\(name).png")
+        try? app.screenshot().pngRepresentation.write(to: url)
+    }
+
+    private func saveShowcaseShot(_ name: String, app: XCUIApplication) {
+        let url = URL(fileURLWithPath: "/tmp/ft-showcase-\(name).png")
         try? app.screenshot().pngRepresentation.write(to: url)
     }
 }
