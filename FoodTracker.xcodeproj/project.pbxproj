@@ -29,13 +29,6 @@
 		8A80201B77208F06AF7BBAAE /* GeminiProxyClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24E22070AC64BC30036F85C3 /* GeminiProxyClientTests.swift */; };
 		95080326C79AE559C61E789E /* DataModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF2E4BE762F9C667AA318DD5 /* DataModels.swift */; };
 		9B30BA9C52B7F16ACAA425AC /* AICoachViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 992019EFA64F838EFAF561FE /* AICoachViewModelTests.swift */; };
-		B1A000010000000000000002 /* AIPhotoConsentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000010000000000000001 /* AIPhotoConsentTests.swift */; };
-		B1A000020000000000000002 /* PrivacyManifestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000020000000000000001 /* PrivacyManifestTests.swift */; };
-		B1A000030000000000000002 /* WorkoutSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000030000000000000001 /* WorkoutSyncManager.swift */; };
-		B1A000040000000000000002 /* RecipeTagCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000040000000000000001 /* RecipeTagCatalogTests.swift */; };
-		B1A000050000000000000002 /* MicronutrientPipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000050000000000000001 /* MicronutrientPipelineTests.swift */; };
-		B1A000060000000000000002 /* VersionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000060000000000000001 /* VersionManagerTests.swift */; };
-		B1A000070000000000000002 /* SpotlightTourTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000070000000000000001 /* SpotlightTourTests.swift */; };
 		AC5031B52FD818F600C2DD0A /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = AC5031B42FD818F600C2DD0A /* FirebaseAuth */; };
 		AC5031B72FD818FC00C2DD0A /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = AC5031B62FD818FC00C2DD0A /* FirebaseCrashlytics */; };
 		AC5031B92FD8191600C2DD0A /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = AC5031B82FD8191600C2DD0A /* FirebaseAppCheck */; };
@@ -45,13 +38,20 @@
 		ACF45AA92F9E4A4C00206681 /* FirebaseAnalyticsCore in Frameworks */ = {isa = PBXBuildFile; productRef = ACF45AA82F9E4A4C00206681 /* FirebaseAnalyticsCore */; };
 		ACF45AAB2F9E4A4C00206681 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = ACF45AAA2F9E4A4C00206681 /* FirebaseFirestore */; };
 		ACF45AAD2F9E4A4C00206681 /* FirebaseRemoteConfig in Frameworks */ = {isa = PBXBuildFile; productRef = ACF45AAC2F9E4A4C00206681 /* FirebaseRemoteConfig */; };
+		B1A000010000000000000002 /* AIPhotoConsentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000010000000000000001 /* AIPhotoConsentTests.swift */; };
+		B1A000020000000000000002 /* PrivacyManifestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000020000000000000001 /* PrivacyManifestTests.swift */; };
+		B1A000030000000000000002 /* WorkoutSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000030000000000000001 /* WorkoutSyncManager.swift */; };
+		B1A000040000000000000002 /* RecipeTagCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000040000000000000001 /* RecipeTagCatalogTests.swift */; };
+		B1A000050000000000000002 /* MicronutrientPipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000050000000000000001 /* MicronutrientPipelineTests.swift */; };
+		B1A000060000000000000002 /* VersionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000060000000000000001 /* VersionManagerTests.swift */; };
+		B1A000070000000000000002 /* SpotlightTourTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000070000000000000001 /* SpotlightTourTests.swift */; };
 		BFD2BC57AFEEF0B63D402827 /* FoodTrackerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1717DB868603E5AC754381B0 /* FoodTrackerWidget.swift */; };
 		C64DA9CFA8D80562F914A838 /* WidgetTimelineProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E14A366AF7D10BEB62996BE /* WidgetTimelineProvider.swift */; };
 		D8C97A640158A90893E7316F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 6A756F1A52BC138EA763B578 /* PrivacyInfo.xcprivacy */; };
 		D8C97A640158A90893E73170 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 6A756F1A52BC138EA763B578 /* PrivacyInfo.xcprivacy */; };
-		E1A2B3C4D5E6F708192A3B4C /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AC8DD7A92F97D8FA00DFE2F9 /* Localizable.xcstrings */; };
 		DC19BACC4B8A11186D17CCB9 /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5A3EF1AEDA75F9D3127E7E /* WidgetIntents.swift */; };
 		DFDB0F8AB3BBDFB25E8FDF00 /* FastingManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EE49F9484B31620583B3BDC /* FastingManagerTests.swift */; };
+		E1A2B3C4D5E6F708192A3B4C /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AC8DD7A92F97D8FA00DFE2F9 /* Localizable.xcstrings */; };
 		EC025169B1B3720B5CEEDD13 /* FastingActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDAC78C0A7D93A557E994339 /* FastingActivityWidget.swift */; };
 		ECE8044E4385930F846080C4 /* OnboardingBlueprintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC0B4B64C18D8120541A4EC4 /* OnboardingBlueprintTests.swift */; };
 		F520850EAF2A4D93D620E33B /* SharedModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B698F0C0F0C1BF19AA836CC1 /* SharedModelContainer.swift */; };
@@ -108,7 +108,7 @@
 		514E50D5C0D4CB210647A2BC /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5C4D109097DC306AB82E1F1E /* SmartPlanModelsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SmartPlanModelsTests.swift; sourceTree = "<group>"; };
 		61EB37C18B8E437824E8A9F1 /* VertexAIManagerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VertexAIManagerTests.swift; sourceTree = "<group>"; };
-		624F8E88E001D77022133FAF /* FoodTrackerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FoodTrackerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		624F8E88E001D77022133FAF /* FoodTrackerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FoodTrackerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6296CF42AF90F9467D2A0EC4 /* SmartPlanModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SmartPlanModels.swift; sourceTree = "<group>"; };
 		6A756F1A52BC138EA763B578 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		6EE49F9484B31620583B3BDC /* FastingManagerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FastingManagerTests.swift; sourceTree = "<group>"; };
@@ -118,9 +118,11 @@
 		88003158185F939316A88A62 /* MockURLProtocol.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MockURLProtocol.swift; sourceTree = "<group>"; };
 		91D676D441EB37B7C1C341E9 /* WidgetViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
 		963547273259A16773D5D436 /* DataModelsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DataModelsTests.swift; sourceTree = "<group>"; };
-		97F1E3046BDC7EF954BFB294 /* FoodTrackerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FoodTrackerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		97F1E3046BDC7EF954BFB294 /* FoodTrackerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FoodTrackerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		992019EFA64F838EFAF561FE /* AICoachViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AICoachViewModelTests.swift; sourceTree = "<group>"; };
 		A36ED771EFBC179A288E27ED /* FoodTrackerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FoodTrackerTests.swift; sourceTree = "<group>"; };
+		AC8DD7A92F97D8FA00DFE2F9 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		ACD93EFF2F8AC7E200868265 /* FoodTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FoodTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1A000010000000000000001 /* AIPhotoConsentTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AIPhotoConsentTests.swift; sourceTree = "<group>"; };
 		B1A000020000000000000001 /* PrivacyManifestTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivacyManifestTests.swift; sourceTree = "<group>"; };
 		B1A000030000000000000001 /* WorkoutSyncManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WorkoutSyncManager.swift; path = Services/WorkoutSyncManager.swift; sourceTree = "<group>"; };
@@ -128,11 +130,9 @@
 		B1A000050000000000000001 /* MicronutrientPipelineTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MicronutrientPipelineTests.swift; sourceTree = "<group>"; };
 		B1A000060000000000000001 /* VersionManagerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VersionManagerTests.swift; sourceTree = "<group>"; };
 		B1A000070000000000000001 /* SpotlightTourTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SpotlightTourTests.swift; sourceTree = "<group>"; };
-		AC8DD7A92F97D8FA00DFE2F9 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
-		ACD93EFF2F8AC7E200868265 /* FoodTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FoodTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B698F0C0F0C1BF19AA836CC1 /* SharedModelContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SharedModelContainer.swift; sourceTree = "<group>"; };
 		C4CB098DE9680682EAC91C26 /* ProfileViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProfileViewModelTests.swift; sourceTree = "<group>"; };
-		C72DF0A1272DAED046BC44EA /* FoodTrackerWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FoodTrackerWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C72DF0A1272DAED046BC44EA /* FoodTrackerWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FoodTrackerWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		CDAC78C0A7D93A557E994339 /* FastingActivityWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FastingActivityWidget.swift; sourceTree = "<group>"; };
 		CEA179B8F98B8ABAD182BC01 /* SocialAuthServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SocialAuthServiceTests.swift; sourceTree = "<group>"; };
 		D30F1A8F40CB6A9071F6EB95 /* UserRepositoryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UserRepositoryTests.swift; sourceTree = "<group>"; };
@@ -216,7 +216,6 @@
 				6296CF42AF90F9467D2A0EC4 /* SmartPlanModels.swift */,
 				B698F0C0F0C1BF19AA836CC1 /* SharedModelContainer.swift */,
 			);
-			name = Models;
 			path = Models;
 			sourceTree = "<group>";
 		};
@@ -226,7 +225,6 @@
 				0864CE3F5DF6FDAA86077301 /* Models */,
 				B1A000030000000000000001 /* WorkoutSyncManager.swift */,
 			);
-			name = FoodTracker;
 			path = FoodTracker;
 			sourceTree = "<group>";
 		};
@@ -235,7 +233,6 @@
 			children = (
 				CDAC78C0A7D93A557E994339 /* FastingActivityWidget.swift */,
 			);
-			name = FoodTrackerWidgets;
 			path = FoodTrackerWidgets;
 			sourceTree = "<group>";
 		};
@@ -244,7 +241,6 @@
 			children = (
 				88003158185F939316A88A62 /* MockURLProtocol.swift */,
 			);
-			name = Mocks;
 			path = Mocks;
 			sourceTree = "<group>";
 		};
@@ -254,7 +250,6 @@
 				EE429F1AC0FDC05AAA7B4871 /* FoodTrackerUITests.swift */,
 				514E50D5C0D4CB210647A2BC /* Info.plist */,
 			);
-			name = FoodTrackerUITests;
 			path = FoodTrackerUITests;
 			sourceTree = "<group>";
 		};
@@ -304,7 +299,6 @@
 				71D0782EF74519AAD03B5AAE /* Info.plist */,
 				7DDCF33702ED0DC7C043FAE1 /* FoodTrackerWidget.entitlements */,
 			);
-			name = FoodTrackerWidgetExtension;
 			path = FoodTrackerWidgetExtension;
 			sourceTree = "<group>";
 		};
@@ -313,7 +307,6 @@
 			children = (
 				EDCE20A194518F28D4E89B3E /* FastingAttributes.swift */,
 			);
-			name = LiveActivities;
 			path = LiveActivities;
 			sourceTree = "<group>";
 		};
@@ -346,7 +339,6 @@
 				B1A000060000000000000001 /* VersionManagerTests.swift */,
 				B1A000070000000000000001 /* SpotlightTourTests.swift */,
 			);
-			name = FoodTrackerTests;
 			path = FoodTrackerTests;
 			sourceTree = "<group>";
 		};
@@ -646,7 +638,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = FoodTrackerWidgetExtension/FoodTrackerWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = LSCCP92LMG;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = FoodTrackerWidgetExtension/Info.plist;
@@ -656,14 +648,14 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.borisdev.FoodTracker2026.FoodTrackerWidgetExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
@@ -689,7 +681,7 @@
 				SDKROOT = iphoneos;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FoodTracker.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FoodTracker";
 				TEST_TARGET_NAME = FoodTracker;
 			};
@@ -714,7 +706,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = FoodTracker;
 				VALIDATE_PRODUCT = YES;
 			};
@@ -739,7 +731,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = FoodTracker;
 			};
 			name = Debug;
@@ -765,7 +757,7 @@
 				SDKROOT = iphoneos;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FoodTracker.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FoodTracker";
 				TEST_TARGET_NAME = FoodTracker;
 				VALIDATE_PRODUCT = YES;
@@ -902,11 +894,13 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = FoodTracker/FoodTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = LSCCP92LMG;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoodTracker/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = FoodTracker;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.food-and-drink";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -917,7 +911,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.borisdev.FoodTracker2026;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -925,7 +919,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1";
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -936,11 +930,13 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = FoodTracker/FoodTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = LSCCP92LMG;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoodTracker/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = FoodTracker;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.food-and-drink";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -951,7 +947,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.borisdev.FoodTracker2026;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -959,7 +955,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1";
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -971,7 +967,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = FoodTrackerWidgetExtension/FoodTrackerWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = LSCCP92LMG;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = FoodTrackerWidgetExtension/Info.plist;
@@ -981,14 +977,14 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.borisdev.FoodTracker2026.FoodTrackerWidgetExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1";
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};

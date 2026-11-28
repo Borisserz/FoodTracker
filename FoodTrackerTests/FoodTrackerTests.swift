@@ -716,9 +716,9 @@ final class AppStoreReadinessTests: XCTestCase {
         }
     }
 
-    func testAppTargetsIPhoneOnlyForV1Release() throws {
+    func testAppSupportsUniversalDevicesForAppStoreConnectCompatibility() throws {
         let families = try XCTUnwrap(Bundle.main.infoDictionary?["UIDeviceFamily"] as? [Int])
-        XCTAssertEqual(families, [1], "v1.0 release must target iPhone only until iPad layouts are implemented")
+        XCTAssertEqual(families, [1, 2], "App Store Connect requires preserving iPhone + iPad support (QA1623)")
     }
 
     func testP0AuthAndPromoKeysLocalizedAcrossAllSevenLocales() throws {

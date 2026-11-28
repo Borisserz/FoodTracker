@@ -349,20 +349,19 @@ final class FoodTrackerUITests: XCTestCase {
         app.launchArguments = baseArgs
         app.launch()
 
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.waitForExistence(timeout: 12.0))
+        XCTAssertTrue(waitForMainTabs(in: app, timeout: 12.0))
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         saveShowcaseShot("01_home", app: app)
 
-        tabBar.buttons.element(boundBy: 1).tap()
+        selectMainTab(1, in: app)
         RunLoop.current.run(until: Date().addingTimeInterval(1.2))
         saveShowcaseShot("07_foods_and_diets", app: app)
 
-        tabBar.buttons.element(boundBy: 2).tap()
+        selectMainTab(2, in: app)
         RunLoop.current.run(until: Date().addingTimeInterval(1.2))
         saveShowcaseShot("05_ai_chef_studio", app: app)
 
-        tabBar.buttons.element(boundBy: 3).tap()
+        selectMainTab(3, in: app)
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         saveShowcaseShot("09_analytics_top", app: app)
 
@@ -381,7 +380,7 @@ final class FoodTrackerUITests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(0.8))
         saveShowcaseShot("09_analytics_hydration", app: app)
 
-        tabBar.buttons.element(boundBy: 4).tap()
+        selectMainTab(4, in: app)
         RunLoop.current.run(until: Date().addingTimeInterval(1.2))
         saveShowcaseShot("04_ai_coach", app: app)
 
@@ -396,7 +395,7 @@ final class FoodTrackerUITests: XCTestCase {
             saveShowcaseShot("10_apple_health", app: app)
         }
 
-        tabBar.buttons.element(boundBy: 0).tap()
+        selectMainTab(0, in: app)
         RunLoop.current.run(until: Date().addingTimeInterval(0.8))
         let burnedButton = app.buttons["Burned"]
         if burnedButton.waitForExistence(timeout: 3.0) && burnedButton.isHittable {
@@ -468,8 +467,32 @@ final class FoodTrackerUITests: XCTestCase {
         try? app.screenshot().pngRepresentation.write(to: url)
     }
 
+    private func waitForMainTabs(in app: XCUIApplication, timeout: TimeInterval = 12.0) -> Bool {
+        if app.tabBars.firstMatch.waitForExistence(timeout: 3.0) {
+            return true
+        }
+        return app.buttons["Home"].firstMatch.waitForExistence(timeout: timeout)
+    }
+
+    private func selectMainTab(_ index: Int, in app: XCUIApplication) {
+        let tabBar = app.tabBars.firstMatch
+        if tabBar.exists {
+            tabBar.buttons.element(boundBy: index).tap()
+            return
+        }
+        let identifiers = ["house.fill", "leaf.arrow.circlepath", "frying.pan.fill", "chart.bar.fill", "sparkles"]
+        let labels = ["Home", "Foods", "AI Chef", "Analytics", "AI Coach"]
+        let byId = app.buttons[identifiers[index]].firstMatch
+        if byId.exists && byId.isHittable {
+            byId.tap()
+        } else {
+            app.buttons[labels[index]].firstMatch.tap()
+        }
+    }
+
     private func saveShowcaseShot(_ name: String, app: XCUIApplication) {
-        let url = URL(fileURLWithPath: "/tmp/ft-showcase-\(name).png")
+        let prefix = UIDevice.current.userInterfaceIdiom == .pad ? "ipad-" : ""
+        let url = URL(fileURLWithPath: "/tmp/ft-showcase-\(prefix)\(name).png")
         try? app.screenshot().pngRepresentation.write(to: url)
     }
 }

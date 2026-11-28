@@ -10,6 +10,7 @@ from PIL import Image
 
 ROOT = Path("/Users/borisserzhanovich/projects/FoodTracker")
 SCREENSHOT_DIR = ROOT / "Screenshots" / "AppStore"
+IPAD_SCREENSHOT_DIR = SCREENSHOT_DIR / "iPad"
 ICONS_DIR = ROOT / "Screenshots" / "AppStore_Brand" / "Icons"
 BANNERS_DIR = ROOT / "Screenshots" / "AppStore_Brand" / "Banners"
 
@@ -75,6 +76,18 @@ def main() -> int:
                 f"STALE SCREENSHOTS PRESENT in Screenshots/AppStore: {', '.join(extra_pngs)}"
             )
 
+    for name in EXPECTED_SCREENSHOTS:
+        check_image(IPAD_SCREENSHOT_DIR / name, (2048, 2732), errors)
+
+    if IPAD_SCREENSHOT_DIR.exists():
+        extra_ipad_pngs = sorted(
+            p.name for p in IPAD_SCREENSHOT_DIR.glob("*.png") if p.name not in EXPECTED_SCREENSHOTS
+        )
+        if extra_ipad_pngs:
+            errors.append(
+                f"STALE SCREENSHOTS PRESENT in Screenshots/AppStore/iPad: {', '.join(extra_ipad_pngs)}"
+            )
+
     for name in EXPECTED_ICONS:
         check_image(ICONS_DIR / name, (1024, 1024), errors)
 
@@ -91,7 +104,8 @@ def main() -> int:
         return 1
 
     print(
-        f"OK: {len(EXPECTED_SCREENSHOTS)} screenshots (1320x2868 RGB), "
+        f"OK: {len(EXPECTED_SCREENSHOTS)} iPhone screenshots (1320x2868 RGB), "
+        f"{len(EXPECTED_SCREENSHOTS)} iPad screenshots (2048x2732 RGB), "
         f"{len(EXPECTED_ICONS)} brand icons + {len(EXPECTED_XCODE_ICONS)} Xcode AppIcons (1024x1024 RGB), "
         f"{len(EXPECTED_BANNERS)} banners (3840x1646 & 3840x2560 RGB) verified cleanly."
     )
