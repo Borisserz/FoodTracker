@@ -1466,8 +1466,8 @@ test("shouldTryNextKeyForError skips key rotation for upstream provider rate-lim
   );
 });
 
-test("resolveAllowVertexFallback enables Vertex fallback by default for vision only and honors explicit overrides", () => {
-  assert.equal(t.resolveAllowVertexFallback(undefined, { isVision: true, envValue: undefined }), true);
+test("resolveAllowVertexFallback defaults off (zero spend) for both text and vision and honors explicit overrides", () => {
+  assert.equal(t.resolveAllowVertexFallback(undefined, { isVision: true, envValue: undefined }), false);
   assert.equal(t.resolveAllowVertexFallback(undefined, { isVision: false, envValue: undefined }), false);
   assert.equal(t.resolveAllowVertexFallback(false, { isVision: true, envValue: "true" }), false);
   assert.equal(t.resolveAllowVertexFallback(true, { isVision: false, envValue: "false" }), true);

@@ -180,15 +180,14 @@ function resolveAllowPaidFallback(explicitValue, envValue = process.env.FOOD_AI_
 
 function resolveAllowVertexFallback(
   explicitValue,
-  { isVision = false, envValue = process.env.FOOD_AI_ALLOW_VERTEX_FALLBACK } = {}
+  { isVision: _isVision = false, envValue = process.env.FOOD_AI_ALLOW_VERTEX_FALLBACK } = {}
 ) {
   if (typeof explicitValue === "boolean") return explicitValue;
   if (envValue === "true") return true;
   if (envValue === "false") return false;
-  // Vision free-tier pools on OpenRouter frequently saturate with HTTP 429; default Vertex AI
-  // fallback ON for vision requests (Google is a disclosed partner) while keeping text free-only
+  // Default Vertex AI fallback OFF for all requests (including vision) so $0 is spent
   // unless explicitly opted in via Firestore config/food_ai_settings.allowVertexFallback.
-  return Boolean(isVision);
+  return false;
 }
 
 function isDisclosedVendorModel(model) {
