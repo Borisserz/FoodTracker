@@ -68,6 +68,7 @@ final class LocalFoodDatabaseService {
     private var primaryLanguageCode: String = "en"
     private var indexedFoods: [IndexedFoodEntry] = []
     private var indexedFallbackFoods: [IndexedFoodEntry] = []
+    private var indexedRussianFoods: [IndexedFoodEntry] = []
     private var _isLoaded = false
     private var loadTask: Task<Void, Never>?
 
@@ -92,14 +93,16 @@ final class LocalFoodDatabaseService {
         loadTask = Task.detached(priority: .userInitiated) { [weak self] in
             let primary = Self.loadAndIndexFoods(language: lang)
             let fallback = lang == "en" ? [] : Self.loadAndIndexFoods(language: "en")
+            let cyrillic = lang == "ru" ? [] : Self.loadAndIndexFoods(language: "ru")
             guard let self else { return }
             self.lock.withLock {
                 self.indexedFoods = primary
                 self.indexedFallbackFoods = fallback
+                self.indexedRussianFoods = cyrillic
                 self._isLoaded = true
             }
             #if DEBUG
-            print("📚 LocalFoodDB: loaded \(primary.count) '\(lang)' foods + \(fallback.count) EN fallback (async)")
+            print("📚 LocalFoodDB: loaded \(primary.count) '\(lang)' foods + \(fallback.count) EN + \(cyrillic.count) RU fallback (async)")
             #endif
         }
     }
@@ -116,25 +119,40 @@ final class LocalFoodDatabaseService {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, limit > 0 else { return [] }
 
-        let (primary, fallback, primaryLang) = lock.withLock { (indexedFoods, indexedFallbackFoods, primaryLanguageCode) }
+        let (primary, fallback, russian, primaryLang) = lock.withLock {
+            (indexedFoods, indexedFallbackFoods, indexedRussianFoods, primaryLanguageCode)
+        }
         return Self.searchIndexedEntries(
             primary: primary,
             fallback: fallback,
+            cyrillicFallback: russian,
             query: trimmed,
             limit: limit,
             primaryLanguageCode: primaryLang
         )
     }
 
+    /// Balanced multi-category browse snapshot for the empty-search Food Database view.
+    func browseSnapshot(limit: Int = 36) -> [LocalFoodEntry] {
+        guard limit > 0 else { return [] }
+        let primary = lock.withLock { indexedFoods }
+        return Self.sampleDiverseEntries(from: primary, limit: limit)
+    }
+
     /// Returns up to `limit` foods matching `query` using pre-normalized locale-aware substring matching.
-    /// Supplements non-English results from `foods_en` up to `limit` without duplicates.
+    /// Supplements non-English results from `foods_en` and Cyrillic queries from `foods_ru`.
     func search(query: String, limit: Int = 15) -> [FoodItem] {
         searchEntriesSnapshot(query: query, limit: limit).map { $0.toFoodItem() }
+    }
+
+    static func containsCyrillic(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) }
     }
 
     static func searchEntries(
         primary: [LocalFoodEntry],
         fallback: [LocalFoodEntry],
+        cyrillicFallback: [LocalFoodEntry] = [],
         query: String,
         limit: Int = 15,
         primaryLanguageCode: String = "en"
@@ -144,6 +162,7 @@ final class LocalFoodDatabaseService {
         return searchIndexedEntries(
             primary: indexEntries(primary),
             fallback: indexEntries(fallback),
+            cyrillicFallback: indexEntries(cyrillicFallback),
             query: trimmed,
             limit: limit,
             primaryLanguageCode: primaryLanguageCode
@@ -153,20 +172,63 @@ final class LocalFoodDatabaseService {
     private static func searchIndexedEntries(
         primary: [IndexedFoodEntry],
         fallback: [IndexedFoodEntry],
+        cyrillicFallback: [IndexedFoodEntry] = [],
         query: String,
         limit: Int,
         primaryLanguageCode: String
     ) -> [LocalFoodEntry] {
         var results = matchFoods(primary, query: query, languageCode: primaryLanguageCode)
+        var existingNames = Set(results.map { $0.name.lowercased() })
+
+        if results.count < limit && primaryLanguageCode != "ru" && containsCyrillic(query) && !cyrillicFallback.isEmpty {
+            let cyrillicMatches = matchFoods(cyrillicFallback, query: query, languageCode: "ru")
+                .filter { existingNames.insert($0.name.lowercased()).inserted }
+            results += cyrillicMatches
+        }
 
         if results.count < limit && !fallback.isEmpty {
-            let existingNames = Set(results.map { $0.name.lowercased() })
             let fallbackMatches = matchFoods(fallback, query: query, languageCode: "en")
-                .filter { !existingNames.contains($0.name.lowercased()) }
+                .filter { existingNames.insert($0.name.lowercased()).inserted }
             results += fallbackMatches
         }
 
         return Array(results.prefix(limit))
+    }
+
+    private static func sampleDiverseEntries(from indexed: [IndexedFoodEntry], limit: Int) -> [LocalFoodEntry] {
+        guard !indexed.isEmpty, limit > 0 else { return [] }
+        let preferredCategories = [
+            "meat", "eggs", "dairy", "fish", "grains",
+            "vegetables", "fruits", "nuts", "legumes", "bread", "beverages"
+        ]
+        var buckets: [String: [LocalFoodEntry]] = [:]
+        for item in indexed {
+            buckets[item.entry.category.lowercased(), default: []].append(item.entry)
+        }
+
+        var orderedCategories = preferredCategories.filter { buckets[$0] != nil }
+        for key in buckets.keys.sorted() where !orderedCategories.contains(key) {
+            orderedCategories.append(key)
+        }
+
+        var result: [LocalFoodEntry] = []
+        var seen = Set<String>()
+        var round = 0
+        while result.count < limit {
+            var addedThisRound = false
+            for cat in orderedCategories {
+                guard let list = buckets[cat], round < list.count else { continue }
+                let entry = list[round]
+                if seen.insert(entry.id).inserted {
+                    result.append(entry)
+                    addedThisRound = true
+                    if result.count >= limit { break }
+                }
+            }
+            if !addedThisRound { break }
+            round += 1
+        }
+        return result
     }
 
     /// Async search that ensures background database loading has finished before querying.

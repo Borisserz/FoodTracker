@@ -59,7 +59,7 @@ final class AppStateManagerTests: XCTestCase {
         XCTAssertEqual(state.selectedTab, 0)
         XCTAssertNil(state.requestedWidgetAction)
 
-        XCTAssertEqual(CrossAppLinkResolver.workoutTrackerAppURL.absoluteString, "workouttracker://")
+        XCTAssertEqual(CrossAppLinkResolver.workoutTrackerAppURL.absoluteString, "workouttracker://tab?index=0")
         XCTAssertEqual(CrossAppLinkResolver.workoutTrackerStoreURL.absoluteString, "https://apps.apple.com/app/id6774895106")
 
         XCTAssertFalse(state.handleWidgetURL(URL(string: "https://example.com/other")!))

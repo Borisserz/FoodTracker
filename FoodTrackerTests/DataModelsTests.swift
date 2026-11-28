@@ -728,6 +728,13 @@ final class DataModelsTests: XCTestCase {
         XCTAssertTrue(LocalFoodDatabaseService.shared.isLoaded)
         XCTAssertFalse(appleResults.isEmpty)
         XCTAssertTrue(LocalFoodDatabaseService.shared.search(query: "   ", limit: 10).isEmpty)
+
+        // Cyrillic queries must still resolve bundled Russian foods even when device language is English.
+        let ruFallback = await LocalFoodDatabaseService.shared.searchAsync(query: "творог", limit: 10)
+        XCTAssertFalse(ruFallback.isEmpty, "Cyrillic query should fall back to foods_ru.json on non-RU locales")
+
+        let diverseBrowse = LocalFoodDatabaseService.shared.browseSnapshot(limit: 16)
+        XCTAssertGreaterThanOrEqual(diverseBrowse.count, 8)
     }
 
     func testWave4PortugueseFoodCatalogAndRecipeParityAndUnits() {

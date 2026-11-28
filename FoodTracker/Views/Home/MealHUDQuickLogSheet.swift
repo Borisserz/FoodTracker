@@ -40,10 +40,11 @@ struct MealHUDQuickLogSheet: View {
     @State private var cachedAvailableFoods: [FoodItem] = []
     @State private var cachedRecipeFoods: [FoodItem] = []
     @State private var cachedFoodCounts: [String: Int] = [:]
+    @State private var browseCatalogFoods: [FoodItem] = []
     @AppStorage(FavoriteFoodStore.storageKey) private var favoriteFoodNamesRaw = ""
     
     let mealSlots = ["Breakfast", "Lunch", "Dinner", "Snack"]
-    let categories = ["Recent", "Frequent", "Often", "Favorites", "My Recipes"]
+    let categories = ["Recent", "Food Database", "Frequent", "Often", "Favorites", "My Recipes"]
     
     init(selectedDate: Date, initialMealType: String = "Breakfast") {
         self.selectedDate = selectedDate
@@ -71,6 +72,7 @@ struct MealHUDQuickLogSheet: View {
     private func categoryFilterSymbol(for category: String) -> String {
         switch category {
         case "Recent": return "clock"
+        case "Food Database": return "tray.full.fill"
         case "Frequent": return "flame.fill"
         case "Often": return "repeat"
         case "Favorites": return "heart.fill"
@@ -97,6 +99,8 @@ struct MealHUDQuickLogSheet: View {
         switch selectedCategory {
         case "Recent":
             return cachedAvailableFoods
+        case "Food Database":
+            return browseCatalogFoods
         case "Frequent":
             return cachedAvailableFoods.sorted {
                 let c0 = cachedFoodCounts[$0.name] ?? 0
@@ -407,7 +411,14 @@ struct MealHUDQuickLogSheet: View {
                                 }
                             } else {
                                 // Category Results
-                                if filteredLocalFoods.isEmpty {
+                                if selectedCategory == "Food Database" {
+                                    if browseCatalogFoods.isEmpty {
+                                        ProgressView()
+                                            .padding(.vertical, 28)
+                                    } else {
+                                        browseCatalogSection
+                                    }
+                                } else if filteredLocalFoods.isEmpty {
                                     EditorialLightCard(cornerRadius: 18, padding: 24) {
                                         VStack(spacing: 10) {
                                             Image(systemName: "fork.knife")
@@ -424,6 +435,10 @@ struct MealHUDQuickLogSheet: View {
                                         .frame(maxWidth: .infinity)
                                     }
                                     .padding(.top, 18)
+
+                                    if selectedCategory == "Recent" && !browseCatalogFoods.isEmpty {
+                                        browseCatalogSection
+                                    }
                                 } else {
                                     ForEach(Array(filteredLocalFoods.enumerated()), id: \.element.id) { index, food in
                                         foodRow(for: food, index: index)
@@ -498,6 +513,10 @@ struct MealHUDQuickLogSheet: View {
         }
         .task {
             await LocalFoodDatabaseService.shared.waitUntilLoaded()
+            let entries = await Task.detached(priority: .userInitiated) {
+                LocalFoodDatabaseService.shared.browseSnapshot(limit: 40)
+            }.value
+            self.browseCatalogFoods = entries.map { $0.toFoodItem() }
             if !searchText.isEmpty {
                 performSearch(query: searchText)
             }
@@ -509,6 +528,14 @@ struct MealHUDQuickLogSheet: View {
             Button(String(localized: "OK"), role: .cancel) {}
         } message: {
             Text(String(localized: "Try again."))
+        }
+    }
+
+    @ViewBuilder
+    private var browseCatalogSection: some View {
+        SectionHeaderTitle(title: String(localized: "Food Database"))
+        ForEach(Array(browseCatalogFoods.enumerated()), id: \.element.id) { index, food in
+            foodRow(for: food, index: 100 + index)
         }
     }
     

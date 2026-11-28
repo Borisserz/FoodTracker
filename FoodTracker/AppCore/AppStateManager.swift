@@ -2,7 +2,7 @@ import SwiftUI
 import Observation
 
 enum CrossAppLinkResolver {
-    static let workoutTrackerAppURL = URL(string: "workouttracker://")!
+    static let workoutTrackerAppURL = URL(string: "workouttracker://tab?index=0")!
     static let workoutTrackerStoreURL = URL(string: "https://apps.apple.com/app/id6774895106")!
 
     @MainActor

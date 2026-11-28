@@ -2886,8 +2886,9 @@ struct SmartAddFoodView: View {
     @State private var cachedAvailableFoods: [FoodItem] = []
     @State private var cachedRecipeFoods: [FoodItem] = []
     @State private var cachedFoodCounts: [String: Int] = [:]
+    @State private var browseCatalogFoods: [FoodItem] = []
 
-    let categories = ["Recent", "Frequent", "Favorites", "My Recipes"]
+    let categories = ["Recent", "Food Database", "Frequent", "Favorites", "My Recipes"]
 
     private var activeDietPlan: DietPlan? {
         users.first?.activeDietPlan
@@ -2924,6 +2925,8 @@ struct SmartAddFoodView: View {
         switch selectedCategory {
         case "Recent":
             return cachedAvailableFoods
+        case "Food Database":
+            return browseCatalogFoods
         case "Frequent":
             return cachedAvailableFoods.sorted {
                 let c0 = cachedFoodCounts[$0.name] ?? 0
@@ -3162,9 +3165,20 @@ struct SmartAddFoodView: View {
                                 .padding(.top, 32)
                             }
                         } else {
-                            if filteredLocalFoods.isEmpty {
+                            if selectedCategory == "Food Database" {
+                                if browseCatalogFoods.isEmpty {
+                                    ProgressView()
+                                        .padding(.top, 40)
+                                } else {
+                                    browseCatalogSection
+                                }
+                            } else if filteredLocalFoods.isEmpty {
                                 EmptyStateView(imageName: "tray", title: "No history", description: "Your recent meals will appear here.")
-                                    .padding(.top, 60)
+                                    .padding(.top, selectedCategory == "Recent" && !browseCatalogFoods.isEmpty ? 18 : 60)
+
+                                if selectedCategory == "Recent" && !browseCatalogFoods.isEmpty {
+                                    browseCatalogSection
+                                }
                             } else {
                                 ForEach(Array(filteredLocalFoods.enumerated()), id: \.element.id) { index, food in
                                     FoodSearchResultRow(food: food, activeDietPlan: activeDietPlan) { selectedFoodForDetail = food }
@@ -3193,6 +3207,10 @@ struct SmartAddFoodView: View {
         }
         .task {
             await LocalFoodDatabaseService.shared.waitUntilLoaded()
+            let entries = await Task.detached(priority: .userInitiated) {
+                LocalFoodDatabaseService.shared.browseSnapshot(limit: 40)
+            }.value
+            self.browseCatalogFoods = entries.map { $0.toFoodItem() }
             if !searchText.isEmpty {
                 performSearch(query: searchText)
             }
@@ -3248,6 +3266,19 @@ struct SmartAddFoodView: View {
                 },
                 onDecline: {}
             )
+        }
+    }
+
+    @ViewBuilder
+    private var browseCatalogSection: some View {
+        Text("Food Database")
+            .font(.system(size: 11, weight: .bold, design: .rounded))
+            .textCase(.uppercase)
+            .foregroundStyle(EditorialPalette.inkSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        ForEach(Array(browseCatalogFoods.enumerated()), id: \.element.id) { index, food in
+            FoodSearchResultRow(food: food, activeDietPlan: activeDietPlan) { selectedFoodForDetail = food }
+                .accessibilityIdentifier("smart_add_food_row_\(index)")
         }
     }
 
