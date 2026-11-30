@@ -156,7 +156,7 @@ struct CalendarCarouselView: View {
         .frame(height: 95)
         .sheet(isPresented: $showingFullCalendar) {
             FullCalendarSheet(selectedDate: $selectedDate, statusMap: statusMap)
-                .presentationDetents([.fraction(0.82), .large])
+                .presentationDetents([.fraction(0.88), .large])
                 .presentationCornerRadius(32)
                 .presentationDragIndicator(.visible)
         }
@@ -205,20 +205,44 @@ struct FullCalendarSheet: View {
     @Binding var selectedDate: Date
     let statusMap: [Date: CalendarCarouselView.DayStatus]
 
+    @Query(sort: \DailySummary.date, order: .reverse) private var summaries: [DailySummary]
+    @Query private var users: [User]
+
     @State private var displayedMonth: Date
+    @State private var previewDate: Date
     @State private var outgoingMonth: Date?
     @State private var flipProgress: Double = 0
     @State private var isFlippingForward: Bool = true
     @State private var flipToken: UUID = UUID()
+    @State private var dragTranslation: CGFloat = 0
 
     private let calendar = Calendar.current
 
     init(selectedDate: Binding<Date>, statusMap: [Date: CalendarCarouselView.DayStatus] = [:]) {
         self._selectedDate = selectedDate
         self.statusMap = statusMap
-        let comps = Calendar.current.dateComponents([.year, .month], from: selectedDate.wrappedValue)
-        let initialMonth = Calendar.current.date(from: comps) ?? Calendar.current.startOfDay(for: Date())
+        let initialDay = Calendar.current.startOfDay(for: selectedDate.wrappedValue)
+        let comps = Calendar.current.dateComponents([.year, .month], from: initialDay)
+        let initialMonth = Calendar.current.date(from: comps) ?? initialDay
         self._displayedMonth = State(initialValue: initialMonth)
+        self._previewDate = State(initialValue: initialDay)
+    }
+
+    private var calorieGoal: Double {
+        let goal = users.first?.calorieGoal ?? 2000
+        return Double(max(1, goal))
+    }
+
+    private var summaryByDay: [Date: DailySummary] {
+        var dict: [Date: DailySummary] = [:]
+        dict.reserveCapacity(summaries.count)
+        for summary in summaries {
+            let day = calendar.startOfDay(for: summary.date)
+            if dict[day] == nil || summary.totalCalories > 0 {
+                dict[day] = summary
+            }
+        }
+        return dict
     }
 
     private var currentMonthStart: Date {
@@ -258,30 +282,38 @@ struct FullCalendarSheet: View {
         isFlippingForward = monthDelta > 0
         flipProgress = 0
 
-        withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.52)) {
+        withAnimation(.easeInOut(duration: 0.44)) {
             flipProgress = 1
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.54) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.46) {
             guard flipToken == token else { return }
             outgoingMonth = nil
             flipProgress = 0
         }
     }
 
-    private func selectDay(_ date: Date) {
+    private func handleDayTap(_ date: Date) {
         let todayStart = calendar.startOfDay(for: Date())
         let dayStart = calendar.startOfDay(for: date)
         guard dayStart <= todayStart else { return }
 
-        HapticManager.shared.impact(style: .medium)
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) {
-            selectedDate = dayStart
+        if calendar.isDate(previewDate, inSameDayAs: dayStart) {
+            // Second tap on the already-focused day opens it immediately
+            commitAndDismiss(dayStart)
+        } else {
+            HapticManager.shared.impact(style: .light)
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                previewDate = dayStart
+                selectedDate = dayStart
+            }
         }
+    }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
-            dismiss()
-        }
+    private func commitAndDismiss(_ date: Date) {
+        HapticManager.shared.impact(style: .medium)
+        selectedDate = date
+        dismiss()
     }
 
     private func jumpToToday() {
@@ -292,38 +324,27 @@ struct FullCalendarSheet: View {
         if !calendar.isDate(displayedMonth, equalTo: todayMonth, toGranularity: .month) {
             let delta = calendar.dateComponents([.month], from: displayedMonth, to: todayMonth).month ?? 0
             if delta != 0 {
-                let token = UUID()
-                flipToken = token
-                outgoingMonth = displayedMonth
-                displayedMonth = todayMonth
-                isFlippingForward = delta > 0
-                flipProgress = 0
-
-                withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.52)) {
-                    flipProgress = 1
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.54) {
-                    guard flipToken == token else { return }
-                    outgoingMonth = nil
-                    flipProgress = 0
-                }
+                turnPage(by: delta)
             }
         }
 
         withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) {
+            previewDate = todayStart
             selectedDate = todayStart
         }
     }
 
     var body: some View {
-        VStack(spacing: 16) {
+        let dayMap = summaryByDay
+
+        VStack(spacing: 14) {
             // Top Sheet Header
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Calendar")
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                    Text("Nutrition Journal")
+                        .font(.system(size: 25, weight: .bold, design: .rounded))
                         .foregroundColor(.primary)
-                    Text("Swipe or tap arrows to flip pages")
+                    Text("Tap a day to preview • Swipe to turn pages")
                         .font(.system(size: 12, weight: .medium, design: .rounded))
                         .foregroundColor(.secondary)
                 }
@@ -340,156 +361,205 @@ struct FullCalendarSheet: View {
                 }
                 .buttonStyle(BounceButtonStyle())
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 22)
+            .padding(.horizontal, 22)
+            .padding(.top, 20)
 
-            // Book Stack + 3D Page-Flip Calendar
+            // Book Stack + Smooth Page-Flip Calendar
             ZStack {
-                // Stacked paper pages underneath for physical book depth
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(Color.white.opacity(0.65))
+                // Stacked paper edges underneath
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(Color(hex: 0xF1ECE1))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .stroke(Color.black.opacity(0.05), lineWidth: 0.75)
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .stroke(Color.black.opacity(0.06), lineWidth: 0.75)
                     )
-                    .offset(x: 3, y: 10)
-                    .padding(.horizontal, 10)
+                    .offset(x: 4, y: 9)
+                    .padding(.horizontal, 8)
 
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(Color.white.opacity(0.85))
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(Color(hex: 0xF8F5EE))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .stroke(Color.black.opacity(0.05), lineWidth: 0.75)
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .stroke(Color.black.opacity(0.06), lineWidth: 0.75)
                     )
-                    .offset(x: 1.5, y: 5)
-                    .padding(.horizontal, 5)
+                    .offset(x: 2, y: 4.5)
+                    .padding(.horizontal, 4)
 
                 // Active Book Pages Container
                 ZStack {
                     if let outgoing = outgoingMonth {
                         if isFlippingForward {
-                            // New month revealed underneath
-                            bookPageView(for: displayedMonth)
-                                .scaleEffect(0.985 + 0.015 * flipProgress)
+                            // Incoming next month revealed cleanly underneath
+                            bookPageView(for: displayedMonth, dayMap: dayMap)
+                                .scaleEffect(0.975 + 0.025 * flipProgress)
                                 .overlay(
                                     LinearGradient(
                                         colors: [
-                                            Color.black.opacity(0.16 * (1 - flipProgress)),
+                                            Color.black.opacity(0.14 * (1 - flipProgress)),
                                             Color.clear
                                         ],
                                         startPoint: .leading,
                                         endPoint: .trailing
                                     )
-                                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                                     .allowsHitTesting(false)
                                 )
 
-                            // Old month flipping away like a turned page
-                            bookPageView(for: outgoing)
+                            // Outgoing page turning around left spine (never exceeds -84° so no back-face distortion)
+                            bookPageView(for: outgoing, dayMap: dayMap)
                                 .overlay(
-                                    Color.black.opacity(0.12 * flipProgress)
-                                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                                        .allowsHitTesting(false)
+                                    LinearGradient(
+                                        colors: [
+                                            Color.clear,
+                                            Color.white.opacity(0.28 * sin(flipProgress * .pi)),
+                                            Color.black.opacity(0.12 * flipProgress)
+                                        ],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                    .allowsHitTesting(false)
                                 )
-                                .opacity(max(0, 1.0 - max(0, (flipProgress - 0.62) / 0.38)))
+                                .compositingGroup()
                                 .rotation3DEffect(
-                                    .degrees(-102 * flipProgress),
+                                    .degrees(-84 * flipProgress),
                                     axis: (x: 0, y: 1, z: 0),
                                     anchor: .leading,
                                     anchorZ: 0,
-                                    perspective: 0.42
+                                    perspective: 0.20
                                 )
+                                .opacity(max(0, 1.0 - pow(flipProgress, 1.75)))
                         } else {
-                            // Old month resting underneath
-                            bookPageView(for: outgoing)
+                            // Current month resting underneath
+                            bookPageView(for: outgoing, dayMap: dayMap)
                                 .overlay(
                                     Color.black.opacity(0.10 * (1 - flipProgress))
-                                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                                         .allowsHitTesting(false)
                                 )
 
-                            // Previous month flipping back onto the book from the left spine
-                            bookPageView(for: displayedMonth)
+                            // Previous month turning back onto the book from -84° to 0°
+                            bookPageView(for: displayedMonth, dayMap: dayMap)
                                 .overlay(
-                                    Color.black.opacity(0.12 * (1 - flipProgress))
-                                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                                        .allowsHitTesting(false)
+                                    LinearGradient(
+                                        colors: [
+                                            Color.clear,
+                                            Color.white.opacity(0.24 * sin(flipProgress * .pi)),
+                                            Color.black.opacity(0.10 * (1 - flipProgress))
+                                        ],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                    .allowsHitTesting(false)
                                 )
-                                .opacity(min(1, max(0, (flipProgress - 0.08) / 0.28)))
+                                .compositingGroup()
                                 .rotation3DEffect(
-                                    .degrees(-102 * (1 - flipProgress)),
+                                    .degrees(-84 * (1 - flipProgress)),
                                     axis: (x: 0, y: 1, z: 0),
                                     anchor: .leading,
                                     anchorZ: 0,
-                                    perspective: 0.42
+                                    perspective: 0.20
                                 )
+                                .opacity(min(1, flipProgress / 0.22))
                         }
                     } else {
-                        bookPageView(for: displayedMonth)
+                        // Resting page with subtle live interactive tilt while dragging
+                        let interactiveAngle = max(-16, min(16, Double(dragTranslation) * 0.08))
+                        bookPageView(for: displayedMonth, dayMap: dayMap)
+                            .compositingGroup()
+                            .rotation3DEffect(
+                                .degrees(interactiveAngle),
+                                axis: (x: 0, y: 1, z: 0),
+                                anchor: interactiveAngle < 0 ? .leading : .trailing,
+                                anchorZ: 0,
+                                perspective: 0.18
+                            )
                     }
                 }
-                .shadow(color: Color.black.opacity(0.08), radius: 18, x: 0, y: 8)
+                .shadow(color: Color.black.opacity(0.08), radius: 16, x: 0, y: 8)
                 .gesture(
-                    DragGesture(minimumDistance: 28, coordinateSpace: .local)
+                    DragGesture(minimumDistance: 20, coordinateSpace: .local)
+                        .onChanged { value in
+                            guard outgoingMonth == nil else { return }
+                            if value.translation.width < 0 && !canGoNextMonth {
+                                dragTranslation = value.translation.width * 0.15
+                            } else {
+                                dragTranslation = value.translation.width
+                            }
+                        }
                         .onEnded { value in
                             let horizontal = value.translation.width
+                            let predicted = value.predictedEndTranslation.width
                             let vertical = abs(value.translation.height)
-                            guard abs(horizontal) > vertical, abs(horizontal) > 36 else { return }
-                            if horizontal < 0 {
+
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                                dragTranslation = 0
+                            }
+
+                            guard abs(horizontal) > vertical else { return }
+                            if horizontal < -42 || predicted < -110 {
                                 turnPage(by: 1)
-                            } else {
+                            } else if horizontal > 42 || predicted > 110 {
                                 turnPage(by: -1)
                             }
                         }
                 )
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 16)
 
-            Spacer(minLength: 4)
+            // Selected Day Live Journal Snapshot Card
+            selectedDaySnapshotCard(for: previewDate, summary: dayMap[previewDate])
+                .padding(.horizontal, 16)
 
-            // Jump to Today CTA
-            Button(action: jumpToToday) {
-                HStack(spacing: 8) {
-                    Image(systemName: "arrow.uturn.backward.circle.fill")
-                        .font(.system(size: 17, weight: .semibold))
-                    Text("Jump to Today")
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                }
-                .foregroundColor(calendar.isDateInToday(selectedDate) ? .themePink : .white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 15)
-                .background(
-                    Group {
-                        if calendar.isDateInToday(selectedDate) {
-                            Color.themePink.opacity(0.12)
-                        } else {
-                            ThemeManager.shared.current.primaryGradient
-                        }
+            // Bottom Action Row
+            HStack(spacing: 10) {
+                Button(action: jumpToToday) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.uturn.backward.circle.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                        Text("Today")
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
                     }
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .shadow(
-                    color: calendar.isDateInToday(selectedDate) ? .clear : Color.themePink.opacity(0.28),
-                    radius: 10,
-                    y: 4
-                )
+                    .foregroundColor(.themePink)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(Color.themePink.opacity(0.11))
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(BounceButtonStyle())
+
+                Button(action: { commitAndDismiss(previewDate) }) {
+                    HStack(spacing: 6) {
+                        Text(calendar.isDateInToday(previewDate) ? "Open Today" : "Open \(Self.shortDateFormatter.string(from: previewDate))")
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                        Image(systemName: "arrow.right.circle.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(ThemeManager.shared.current.primaryGradient)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .shadow(color: Color.themePink.opacity(0.28), radius: 8, y: 4)
+                }
+                .buttonStyle(BounceButtonStyle())
             }
-            .buttonStyle(BounceButtonStyle())
-            .padding(.horizontal, 22)
-            .padding(.bottom, 22)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 18)
         }
         .background(Color.themeBg.ignoresSafeArea())
     }
 
     @ViewBuilder
-    private func bookPageView(for monthDate: Date) -> some View {
+    private func bookPageView(for monthDate: Date, dayMap: [Date: DailySummary]) -> some View {
         let gridDays = calendarGridDays(for: monthDate)
-        let trackedCount = trackedDaysCount(in: monthDate)
+        let stats = monthlyStats(for: monthDate, dayMap: dayMap)
 
-        VStack(spacing: 14) {
-            // Month & Year Header with Page Turn Arrows
+        VStack(spacing: 12) {
+            // Month & Year Header + Bookmark Ribbon
             HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
                         Text(monthTitle(for: monthDate))
                             .font(.system(size: 22, weight: .bold, design: .rounded))
@@ -503,6 +573,21 @@ struct FullCalendarSheet: View {
                             .background(Color.themePink.opacity(0.10))
                             .clipShape(Capsule())
                     }
+
+                    // Monthly Mini-Stats Row
+                    HStack(spacing: 10) {
+                        Label("\(stats.trackedDays)d tracked", systemImage: "checkmark.seal.fill")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundColor(.green)
+
+                        if stats.avgCalories > 0 {
+                            Text("•")
+                                .foregroundColor(.secondary.opacity(0.5))
+                            Text("avg \(stats.avgCalories) kcal")
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                .foregroundColor(.secondary)
+                        }
+                    }
                 }
 
                 Spacer()
@@ -513,7 +598,7 @@ struct FullCalendarSheet: View {
                             .font(.system(size: 13, weight: .bold))
                             .foregroundColor(.primary)
                             .frame(width: 34, height: 34)
-                            .background(Color.themeBg.opacity(0.9))
+                            .background(Color.themeBg.opacity(0.95))
                             .clipShape(Circle())
                     }
                     .buttonStyle(BounceButtonStyle())
@@ -523,14 +608,13 @@ struct FullCalendarSheet: View {
                             .font(.system(size: 13, weight: .bold))
                             .foregroundColor(canGoNextMonth ? .primary : .gray.opacity(0.35))
                             .frame(width: 34, height: 34)
-                            .background(Color.themeBg.opacity(0.9))
+                            .background(Color.themeBg.opacity(0.95))
                             .clipShape(Circle())
                     }
                     .buttonStyle(BounceButtonStyle())
                     .disabled(!canGoNextMonth)
                 }
             }
-            .padding(.top, 4)
 
             // Subtle book rule divider
             Rectangle()
@@ -542,63 +626,32 @@ struct FullCalendarSheet: View {
                 ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
                     Text(symbol)
                         .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundColor(.secondary.opacity(0.8))
+                        .foregroundColor(.secondary.opacity(0.75))
                         .frame(maxWidth: .infinity)
-                        .padding(.bottom, 2)
                 }
             }
 
-            // Month Days Grid
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 8) {
+            // Month Days Grid with Calorie Rings
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 7) {
                 ForEach(Array(gridDays.enumerated()), id: \.offset) { _, maybeDate in
                     if let date = maybeDate {
-                        dayCell(for: date)
+                        dayCell(for: date, summary: dayMap[calendar.startOfDay(for: date)])
                     } else {
                         Color.clear
                             .frame(height: 44)
                     }
                 }
             }
-
-            // Book Page Footer: Status Legend + Monthly Count
-            HStack(spacing: 12) {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(Color.green)
-                        .frame(width: 6, height: 6)
-                    Text("Meals")
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundColor(.secondary)
-                }
-
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(Color.orange.opacity(0.85))
-                        .frame(width: 6, height: 6)
-                    Text("Activity")
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundColor(.secondary)
-                }
-
-                Spacer()
-
-                Text("\(trackedCount) tracked")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundColor(.themePink)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Color.themePink.opacity(0.09))
-                    .clipShape(Capsule())
-            }
-            .padding(.top, 4)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 18)
+        .padding(.leading, 22)
+        .padding(.trailing, 16)
+        .padding(.vertical, 16)
         .background(
             ZStack(alignment: .leading) {
+                // Warm Paper Texture
                 LinearGradient(
                     colors: [
-                        Color(hex: 0xFAF8F3),
+                        Color(hex: 0xFAF7F0),
                         Color.white,
                         Color(hex: 0xFDFCF9)
                     ],
@@ -606,91 +659,191 @@ struct FullCalendarSheet: View {
                     endPoint: .trailing
                 )
 
-                // Left Book Spine Crease
-                LinearGradient(
-                    colors: [
-                        Color.black.opacity(0.06),
-                        Color.black.opacity(0.015),
-                        Color.clear
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                .frame(width: 14)
+                // Book Spine Crease & Binding Notches
+                HStack(spacing: 0) {
+                    LinearGradient(
+                        colors: [
+                            Color.black.opacity(0.07),
+                            Color.black.opacity(0.02),
+                            Color.clear
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 14)
+
+                    Spacer()
+                }
+
+                VStack(spacing: 26) {
+                    ForEach(0..<5, id: \.self) { _ in
+                        Capsule()
+                            .fill(Color.black.opacity(0.12))
+                            .frame(width: 7, height: 3)
+                            .padding(.leading, 4)
+                    }
+                }
+
+                // Top-Right Silk Bookmark Ribbon
+                VStack {
+                    HStack {
+                        Spacer()
+                        BookmarkRibbonShape()
+                            .fill(ThemeManager.shared.current.primaryGradient)
+                            .frame(width: 16, height: 24)
+                            .shadow(color: Color.themePink.opacity(0.25), radius: 3, y: 2)
+                            .padding(.trailing, 18)
+                    }
+                    Spacer()
+                }
             }
         )
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .stroke(Color.black.opacity(0.06), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(Color.black.opacity(0.07), lineWidth: 1)
         )
     }
 
     @ViewBuilder
-    private func dayCell(for date: Date) -> some View {
+    private func dayCell(for date: Date, summary: DailySummary?) -> some View {
         let dayStart = calendar.startOfDay(for: date)
         let todayStart = calendar.startOfDay(for: Date())
         let isFuture = dayStart > todayStart
-        let isSelected = calendar.isDate(dayStart, inSameDayAs: selectedDate)
+        let isSelected = calendar.isDate(dayStart, inSameDayAs: previewDate)
         let isToday = calendar.isDateInToday(dayStart)
-        let status = statusMap[dayStart] ?? .empty
         let dayNumber = calendar.component(.day, from: date)
 
-        Button {
-            selectDay(dayStart)
-        } label: {
-            VStack(spacing: 3) {
-                Text("\(dayNumber)")
-                    .font(.system(size: 16, weight: isSelected || isToday ? .bold : .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(
-                        isSelected
-                            ? .white
-                            : (isFuture ? .gray.opacity(0.35) : (isToday ? .themePink : .primary))
-                    )
+        let status = statusMap[dayStart] ?? (summary?.totalCalories ?? 0 > 0 ? .completed : .empty)
+        let calories = Double(summary?.totalCalories ?? 0)
+        let ringProgress = min(1.0, calories / calorieGoal)
+        let hasMeals = calories > 0
 
-                Circle()
-                    .fill(dotColor(for: status, isSelected: isSelected, isFuture: isFuture))
-                    .frame(width: 5, height: 5)
+        Button {
+            handleDayTap(dayStart)
+        } label: {
+            ZStack {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(ThemeManager.shared.current.primaryGradient)
+                        .shadow(color: Color.themePink.opacity(0.32), radius: 6, y: 3)
+                } else if isToday {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color.themeYellow.opacity(0.16))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(Color.themeYellow.opacity(0.75), lineWidth: 1.3)
+                        )
+                }
+
+                // Calorie Progress Ring for logged days
+                if !isFuture && hasMeals {
+                    Circle()
+                        .stroke(
+                            isSelected ? Color.white.opacity(0.25) : Color.green.opacity(0.15),
+                            lineWidth: 2.2
+                        )
+                        .frame(width: 34, height: 34)
+
+                    Circle()
+                        .trim(from: 0, to: ringProgress)
+                        .stroke(
+                            isSelected ? Color.white : (ringProgress >= 0.85 ? Color.green : Color.orange),
+                            style: StrokeStyle(lineWidth: 2.2, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 34, height: 34)
+                }
+
+                VStack(spacing: 1) {
+                    Text("\(dayNumber)")
+                        .font(.system(size: 14, weight: isSelected || isToday ? .bold : .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(
+                            isSelected
+                                ? .white
+                                : (isFuture ? .gray.opacity(0.32) : (isToday ? .themePink : .primary))
+                        )
+
+                    if !hasMeals && !isFuture && status == .logged {
+                        Circle()
+                            .fill(isSelected ? Color.white.opacity(0.8) : Color.orange)
+                            .frame(width: 4, height: 4)
+                    }
+                }
             }
             .frame(maxWidth: .infinity)
             .frame(height: 44)
-            .background(
-                Group {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(ThemeManager.shared.current.primaryGradient)
-                            .shadow(color: Color.themePink.opacity(0.32), radius: 6, y: 3)
-                    } else if isToday {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.themeYellow.opacity(0.18))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .stroke(Color.themeYellow.opacity(0.6), lineWidth: 1.2)
-                            )
-                    } else if status == .completed && !isFuture {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.green.opacity(0.07))
-                    } else {
-                        Color.clear
-                    }
-                }
-            )
         }
         .buttonStyle(PlainButtonStyle())
         .disabled(isFuture)
     }
 
-    private func dotColor(for status: CalendarCarouselView.DayStatus, isSelected: Bool, isFuture: Bool) -> Color {
-        guard !isFuture else { return .clear }
-        switch status {
-        case .completed:
-            return isSelected ? .white : .green
-        case .logged:
-            return isSelected ? .white.opacity(0.75) : .orange.opacity(0.85)
-        case .empty:
-            return .clear
+    @ViewBuilder
+    private func selectedDaySnapshotCard(for date: Date, summary: DailySummary?) -> some View {
+        let calories = summary?.totalCalories ?? 0
+        let protein = Int((summary?.totalProtein ?? 0).rounded())
+        let carbs = Int((summary?.totalCarbs ?? 0).rounded())
+        let fats = Int((summary?.totalFats ?? 0).rounded())
+        let waterL = summary?.totalHydrationLiters ?? 0
+        let mood = summary?.dayMoodEmoji ?? ""
+
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(Self.fullDateFormatter.string(from: date))
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundColor(.primary)
+
+                    if !mood.isEmpty {
+                        Text(mood)
+                            .font(.system(size: 14))
+                    }
+                }
+
+                if calories > 0 {
+                    Text("P \(protein)g  •  C \(carbs)g  •  F \(fats)g  •  \(String(format: "%.1fL", waterL))")
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                } else {
+                    Text(waterL > 0 ? "Hydration: \(String(format: "%.1fL", waterL)) • No meals logged" : "No meals logged for this day")
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                        .foregroundColor(.secondary)
+                }
+            }
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 1) {
+                Text("\(calories)")
+                    .font(.system(size: 20, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(calories > 0 ? .themePink : .secondary.opacity(0.5))
+                    .contentTransition(.numericText())
+                Text("kcal")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundColor(.secondary)
+            }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(Color.black.opacity(0.05), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(0.03), radius: 8, y: 3)
+    }
+
+    private func monthlyStats(for monthDate: Date, dayMap: [Date: DailySummary]) -> (trackedDays: Int, avgCalories: Int) {
+        let monthSummaries = dayMap.values.filter {
+            calendar.isDate($0.date, equalTo: monthDate, toGranularity: .month) && $0.totalCalories > 0
+        }
+        let tracked = monthSummaries.count
+        let avg = tracked > 0 ? monthSummaries.reduce(0) { $0 + $1.totalCalories } / tracked : 0
+        return (tracked, avg)
     }
 
     private func calendarGridDays(for monthDate: Date) -> [Date?] {
@@ -711,13 +864,6 @@ struct FullCalendarSheet: View {
         return cells
     }
 
-    private func trackedDaysCount(in monthDate: Date) -> Int {
-        statusMap.keys.filter { date in
-            calendar.isDate(date, equalTo: monthDate, toGranularity: .month) &&
-            (statusMap[date] == .completed || statusMap[date] == .logged)
-        }.count
-    }
-
     private static let monthFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "LLLL"
@@ -729,4 +875,29 @@ struct FullCalendarSheet: View {
         formatter.dateFormat = "yyyy"
         return formatter
     }()
+
+    private static let shortDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM d"
+        return formatter
+    }()
+
+    private static let fullDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEE, MMM d"
+        return formatter
+    }()
+}
+
+private struct BookmarkRibbonShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY - 6))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
 }
