@@ -217,6 +217,7 @@ struct FullCalendarSheet: View {
     @State private var isFlippingForward: Bool = true
     @State private var flipToken: UUID = UUID()
     @State private var dragTranslation: CGFloat = 0
+    @State private var isDraggingHorizontally: Bool = false
 
     private let calendar = Calendar.current
 
@@ -271,7 +272,7 @@ struct FullCalendarSheet: View {
         Self.yearFormatter.string(from: date)
     }
 
-    private func turnPage(by monthDelta: Int) {
+    private func turnPage(by monthDelta: Int, initialProgress: Double = 0) {
         guard let targetMonth = calendar.date(byAdding: .month, value: monthDelta, to: displayedMonth) else { return }
         if monthDelta > 0 && targetMonth > currentMonthStart { return }
 
@@ -282,13 +283,13 @@ struct FullCalendarSheet: View {
         outgoingMonth = displayedMonth
         displayedMonth = targetMonth
         isFlippingForward = monthDelta > 0
-        flipProgress = 0
+        flipProgress = max(0, min(0.25, initialProgress))
 
-        withAnimation(.easeInOut(duration: 0.44)) {
+        withAnimation(.easeInOut(duration: 0.42)) {
             flipProgress = 1
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.46) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.44) {
             guard flipToken == token else { return }
             outgoingMonth = nil
             flipProgress = 0
@@ -296,6 +297,7 @@ struct FullCalendarSheet: View {
     }
 
     private func handleDayTap(_ date: Date) {
+        guard !isDraggingHorizontally else { return }
         let todayStart = calendar.startOfDay(for: Date())
         let dayStart = calendar.startOfDay(for: date)
         guard dayStart <= todayStart else { return }
@@ -316,24 +318,6 @@ struct FullCalendarSheet: View {
         HapticManager.shared.impact(style: .medium)
         selectedDate = date
         dismiss()
-    }
-
-    private func jumpToToday() {
-        HapticManager.shared.impact(style: .rigid)
-        let todayStart = calendar.startOfDay(for: Date())
-        let todayMonth = currentMonthStart
-
-        if !calendar.isDate(displayedMonth, equalTo: todayMonth, toGranularity: .month) {
-            let delta = calendar.dateComponents([.month], from: displayedMonth, to: todayMonth).month ?? 0
-            if delta != 0 {
-                turnPage(by: delta)
-            }
-        }
-
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) {
-            previewDate = todayStart
-            selectedDate = todayStart
-        }
     }
 
     var body: some View {
@@ -393,24 +377,26 @@ struct FullCalendarSheet: View {
 
             // Book Stack + Smooth Page-Flip Calendar
             ZStack {
-                // Stacked paper edges underneath
+                // Stacked paper edges underneath (aligned with .leading, 8 of main page)
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color(hex: 0xF1ECE1))
+                    .fill(Color(hex: 0xEDE7DA))
                     .overlay(
                         RoundedRectangle(cornerRadius: 24, style: .continuous)
                             .stroke(Color.black.opacity(0.06), lineWidth: 0.75)
                     )
+                    .padding(.leading, 12)
+                    .padding(.trailing, 4)
                     .offset(x: 4, y: 9)
-                    .padding(.horizontal, 8)
 
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color(hex: 0xF8F5EE))
+                    .fill(Color(hex: 0xF7F3EA))
                     .overlay(
                         RoundedRectangle(cornerRadius: 24, style: .continuous)
                             .stroke(Color.black.opacity(0.06), lineWidth: 0.75)
                     )
+                    .padding(.leading, 10)
+                    .padding(.trailing, 2)
                     .offset(x: 2, y: 4.5)
-                    .padding(.horizontal, 4)
 
                 // Active Book Pages Container
                 ZStack {
@@ -429,6 +415,7 @@ struct FullCalendarSheet: View {
                                         endPoint: .trailing
                                     )
                                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                    .padding(.leading, 8)
                                     .allowsHitTesting(false)
                                 )
 
@@ -445,6 +432,7 @@ struct FullCalendarSheet: View {
                                         endPoint: .trailing
                                     )
                                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                    .padding(.leading, 8)
                                     .allowsHitTesting(false)
                                 )
                                 .compositingGroup()
@@ -462,6 +450,7 @@ struct FullCalendarSheet: View {
                                 .overlay(
                                     Color.black.opacity(0.10 * (1 - flipProgress))
                                         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                        .padding(.leading, 8)
                                         .allowsHitTesting(false)
                                 )
 
@@ -478,6 +467,7 @@ struct FullCalendarSheet: View {
                                         endPoint: .trailing
                                     )
                                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                    .padding(.leading, 8)
                                     .allowsHitTesting(false)
                                 )
                                 .compositingGroup()
@@ -491,26 +481,37 @@ struct FullCalendarSheet: View {
                                 .opacity(min(1, flipProgress / 0.22))
                         }
                     } else {
-                        // Resting page with subtle live interactive tilt while dragging
-                        let interactiveAngle = max(-16, min(16, Double(dragTranslation) * 0.08))
+                        // Resting page with live interactive tilt while swiping
+                        let interactiveAngle: Double = {
+                            if dragTranslation < 0 {
+                                return max(-18, Double(dragTranslation) * 0.11)
+                            } else {
+                                return min(12, Double(dragTranslation) * 0.08)
+                            }
+                        }()
                         bookPageView(for: displayedMonth, dayMap: dayMap)
                             .compositingGroup()
                             .rotation3DEffect(
                                 .degrees(interactiveAngle),
                                 axis: (x: 0, y: 1, z: 0),
-                                anchor: interactiveAngle < 0 ? .leading : .trailing,
+                                anchor: .leading,
                                 anchorZ: 0,
                                 perspective: 0.18
                             )
                     }
                 }
+                .contentShape(Rectangle())
                 .shadow(color: Color.black.opacity(0.08), radius: 16, x: 0, y: 8)
-                .gesture(
-                    DragGesture(minimumDistance: 20, coordinateSpace: .local)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 12, coordinateSpace: .local)
                         .onChanged { value in
                             guard outgoingMonth == nil else { return }
+                            guard abs(value.translation.width) > abs(value.translation.height) * 0.85 else { return }
+                            if abs(value.translation.width) > 10 {
+                                isDraggingHorizontally = true
+                            }
                             if value.translation.width < 0 && !canGoNextMonth {
-                                dragTranslation = value.translation.width * 0.15
+                                dragTranslation = value.translation.width * 0.14
                             } else {
                                 dragTranslation = value.translation.width
                             }
@@ -519,59 +520,55 @@ struct FullCalendarSheet: View {
                             let horizontal = value.translation.width
                             let predicted = value.predictedEndTranslation.width
                             let vertical = abs(value.translation.height)
+                            let dragRatio = min(0.18, abs(horizontal) / 260.0)
 
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                                dragTranslation = 0
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                                isDraggingHorizontally = false
                             }
 
-                            guard abs(horizontal) > vertical else { return }
-                            if horizontal < -42 || predicted < -110 {
-                                turnPage(by: 1)
-                            } else if horizontal > 42 || predicted > 110 {
-                                turnPage(by: -1)
+                            guard abs(horizontal) > vertical * 0.85 else {
+                                withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                    dragTranslation = 0
+                                }
+                                return
+                            }
+
+                            if (horizontal < -30 || predicted < -80) && canGoNextMonth {
+                                dragTranslation = 0
+                                turnPage(by: 1, initialProgress: dragRatio)
+                            } else if horizontal > 30 || predicted > 80 {
+                                dragTranslation = 0
+                                turnPage(by: -1, initialProgress: dragRatio)
+                            } else {
+                                withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                    dragTranslation = 0
+                                }
                             }
                         }
                 )
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 12)
 
             // Selected Day Live Journal Snapshot Card
             selectedDaySnapshotCard(for: previewDate, summary: dayMap[previewDate])
                 .padding(.horizontal, 16)
 
-            // Bottom Action Row
-            HStack(spacing: 10) {
-                Button(action: jumpToToday) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrow.uturn.backward.circle.fill")
-                            .font(.system(size: 15, weight: .semibold))
-                        Text("Today")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
-                    }
-                    .foregroundColor(.themePink)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color.themePink.opacity(0.11))
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            // Primary Open Day CTA (single clean button)
+            Button(action: { commitAndDismiss(previewDate) }) {
+                HStack(spacing: 8) {
+                    Text(calendar.isDateInToday(previewDate) ? "Open Today" : "Open \(Self.shortDateFormatter.string(from: previewDate))")
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                    Image(systemName: "arrow.right.circle.fill")
+                        .font(.system(size: 16, weight: .semibold))
                 }
-                .buttonStyle(BounceButtonStyle())
-
-                Button(action: { commitAndDismiss(previewDate) }) {
-                    HStack(spacing: 6) {
-                        Text(calendar.isDateInToday(previewDate) ? "Open Today" : "Open \(Self.shortDateFormatter.string(from: previewDate))")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
-                        Image(systemName: "arrow.right.circle.fill")
-                            .font(.system(size: 15, weight: .semibold))
-                    }
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(ThemeManager.shared.current.primaryGradient)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .shadow(color: Color.themePink.opacity(0.28), radius: 8, y: 4)
-                }
-                .buttonStyle(BounceButtonStyle())
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 15)
+                .background(ThemeManager.shared.current.primaryGradient)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .shadow(color: Color.themePink.opacity(0.28), radius: 10, y: 4)
             }
+            .buttonStyle(BounceButtonStyle())
             .padding(.horizontal, 16)
             .padding(.bottom, 18)
         }
@@ -696,10 +693,7 @@ struct FullCalendarSheet: View {
                     startPoint: .leading,
                     endPoint: .trailing
                 )
-                .frame(width: 22)
-
-                // Sketchbook Spiral Rings
-                SketchbookSpineRingsView()
+                .frame(width: 24)
 
                 // Top-Right Silk Bookmark Ribbon
                 VStack {
@@ -720,6 +714,10 @@ struct FullCalendarSheet: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .stroke(Color.black.opacity(0.07), lineWidth: 1)
         )
+        .padding(.leading, 8)
+        .overlay(alignment: .leading) {
+            SketchbookSpineRingsView()
+        }
     }
 
     @ViewBuilder
@@ -984,52 +982,119 @@ struct FullCalendarSheet: View {
     }()
 }
 
-// MARK: - Sketchbook Spiral Rings
+// MARK: - Sketchbook Twin-Loop Spiral Rings
 
 private struct SketchbookSpineRingsView: View {
     var body: some View {
         VStack {
-            ForEach(0..<6, id: \.self) { index in
-                HStack(spacing: -6) {
-                    // Metallic Spiral Wire Loop
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    Color(hex: 0x9CA3AF),
-                                    Color.white,
-                                    Color(hex: 0xD1D5DB),
-                                    Color(hex: 0x6B7280)
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .frame(width: 17, height: 6)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .stroke(Color.black.opacity(0.18), lineWidth: 0.5)
-                        )
-                        .shadow(color: Color.black.opacity(0.18), radius: 1.5, x: 0, y: 1.5)
+            ForEach(0..<7, id: \.self) { index in
+                SketchbookTwinRingCell()
 
-                    // Punched Paper Hole
-                    Circle()
-                        .fill(Color(hex: 0xD8D1C2))
-                        .frame(width: 10, height: 10)
-                        .overlay(
-                            Circle()
-                                .stroke(Color.black.opacity(0.22), lineWidth: 0.8)
-                        )
-                        .shadow(color: Color.white.opacity(0.8), radius: 0.5, x: 0, y: 0.5)
-                }
-                .padding(.leading, 1)
-
-                if index < 5 {
+                if index < 6 {
                     Spacer(minLength: 0)
                 }
             }
         }
-        .padding(.vertical, 26)
+        .padding(.vertical, 24)
+        .allowsHitTesting(false)
+    }
+}
+
+private struct SketchbookTwinRingCell: View {
+    var body: some View {
+        ZStack(alignment: .leading) {
+            // Punched Paper Hole inside page edge (at x = 16..27)
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            Color(hex: 0x7A7368),
+                            Color(hex: 0xB8B0A1),
+                            Color(hex: 0xDDD6C8)
+                        ],
+                        center: .topLeading,
+                        startRadius: 1,
+                        endRadius: 9
+                    )
+                )
+                .frame(width: 11, height: 11)
+                .overlay(
+                    Circle()
+                        .stroke(Color.black.opacity(0.26), lineWidth: 0.9)
+                )
+                .overlay(
+                    Circle()
+                        .trim(from: 0.05, to: 0.45)
+                        .stroke(Color.white.opacity(0.85), lineWidth: 1)
+                )
+                .offset(x: 17)
+
+            // Twin-Wire Cast Shadow onto paper
+            VStack(spacing: 4) {
+                SketchbookWireArcShape()
+                    .stroke(Color.black.opacity(0.22), style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
+                    .frame(width: 22, height: 6)
+                SketchbookWireArcShape()
+                    .stroke(Color.black.opacity(0.22), style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
+                    .frame(width: 22, height: 6)
+            }
+            .offset(x: 1, y: 2.2)
+            .blur(radius: 1.0)
+
+            // Twin-Wire Metallic C-Loops wrapping from left edge into the hole
+            VStack(spacing: 4) {
+                singleMetallicWire
+                singleMetallicWire
+            }
+            .offset(x: 0.5)
+        }
+        .frame(width: 30, height: 22, alignment: .leading)
+    }
+
+    private var singleMetallicWire: some View {
+        ZStack {
+            // Outer gunmetal rim for crisp silhouette
+            SketchbookWireArcShape()
+                .stroke(Color(hex: 0x374151), style: StrokeStyle(lineWidth: 3.8, lineCap: .round))
+                .frame(width: 22, height: 6)
+
+            // Brushed silver-titanium wire body
+            SketchbookWireArcShape()
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            Color(hex: 0x6B7280),
+                            Color(hex: 0xE5E7EB),
+                            Color.white,
+                            Color(hex: 0x9CA3AF),
+                            Color(hex: 0x4B5563)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    style: StrokeStyle(lineWidth: 2.7, lineCap: .round)
+                )
+                .frame(width: 22, height: 6)
+
+            // Top specular highlight glint
+            SketchbookWireArcShape()
+                .stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 0.85, lineCap: .round))
+                .frame(width: 18, height: 5)
+                .offset(y: -0.6)
+        }
+    }
+}
+
+private struct SketchbookWireArcShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let start = CGPoint(x: rect.minX, y: rect.maxY - 1)
+        let end = CGPoint(x: rect.maxX, y: rect.maxY - 1.5)
+        let control1 = CGPoint(x: rect.width * 0.25, y: rect.minY - 2.5)
+        let control2 = CGPoint(x: rect.width * 0.78, y: rect.minY - 2.0)
+        path.move(to: start)
+        path.addCurve(to: end, control1: control1, control2: control2)
+        return path
     }
 }
 
