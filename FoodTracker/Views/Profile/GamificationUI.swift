@@ -96,10 +96,10 @@ struct NutritionAchievementsCarousel: View {
                         Image(systemName: "square.grid.3x3.fill")
                             .font(.system(size: 11, weight: .bold))
                     }
-                    .foregroundStyle(EditorialPalette.textOnOat)
+                    .foregroundStyle(EditorialPalette.oat)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
-                    .background(EditorialPalette.inkPrimary)
+                    .background(EditorialPalette.cardDark)
                     .clipShape(Capsule())
                 }
                 .buttonStyle(BounceButtonStyle())
@@ -231,14 +231,7 @@ struct NutritionAchievementDesignerCard: View {
     }
 }
 
-// MARK: - 3D Camera Pull-Back Trophy Vault Overlay (Interactive Tile Grid + Hover/Scrub Inspector)
-private struct AchievementTileFrameKey: PreferenceKey {
-    static var defaultValue: [String: CGRect] = [:]
-    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
-        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
-    }
-}
-
+// MARK: - 3D Camera Pull-Back Trophy Vault Overlay (Interactive Tile Grid + Scrubber Dock Inspector)
 struct AchievementsVaultOverlay: View {
     let user: User
     let summaries: [DailySummary]
@@ -249,8 +242,6 @@ struct AchievementsVaultOverlay: View {
 
     @State private var selectedCategory: AchievementCategory? = nil
     @State private var focusedAchievement: Achievement
-    @State private var tileFrames: [String: CGRect] = [:]
-    @State private var isScrubbingTiles = false
     @State private var appeared = false
 
     private let gridColumns = [
@@ -393,83 +384,61 @@ struct AchievementsVaultOverlay: View {
                     Image(systemName: "hand.point.up.left.fill")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(EditorialPalette.warmAmber)
-                    Text(String(localized: "Tap or hold & slide across tiles to inspect"))
+                    Text(String(localized: "Tap any tile or slide the dock below to inspect"))
                         .font(.system(size: 11.5, weight: .medium, design: .rounded))
                         .foregroundStyle(EditorialPalette.oat.opacity(0.58))
                 }
 
-                // 3D Interactive Trophy Tile Board
-                ScrollView(showsIndicators: false) {
-                    LazyVGrid(columns: gridColumns, spacing: 11) {
-                        ForEach(Array(filteredAchievements.enumerated()), id: \.element.id) { index, item in
-                            let isUnlocked = user.unlockedAchievements.contains(item.id)
-                            let isFocused = focusedAchievement.id == item.id
-                            let itemProgress = NutritionMath.achievementProgress(for: item, user: user, summaries: summaries)
+                // 3D Interactive Trophy Tile Board (100% native vertical scrolling + bottom scrub dock)
+                ScrollViewReader { scrollProxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVGrid(columns: gridColumns, spacing: 11) {
+                            ForEach(Array(filteredAchievements.enumerated()), id: \.element.id) { index, item in
+                                let isUnlocked = user.unlockedAchievements.contains(item.id)
+                                let isFocused = focusedAchievement.id == item.id
+                                let itemProgress = NutritionMath.achievementProgress(for: item, user: user, summaries: summaries)
 
-                            TrophyVaultTile(
-                                achievement: item,
-                                isUnlocked: isUnlocked,
-                                isFocused: isFocused,
-                                progressRatio: itemProgress.ratio
-                            )
-                            .background(
-                                GeometryReader { geo in
-                                    Color.clear.preference(
-                                        key: AchievementTileFrameKey.self,
-                                        value: [item.id: geo.frame(in: .named("TrophyVaultGridSpace"))]
-                                    )
+                                TrophyVaultTile(
+                                    achievement: item,
+                                    isUnlocked: isUnlocked,
+                                    isFocused: isFocused,
+                                    progressRatio: itemProgress.ratio
+                                )
+                                .id(item.id)
+                                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                .onTapGesture {
+                                    selectFocused(item)
                                 }
-                            )
-                            .onTapGesture {
-                                selectFocused(item)
-                            }
-                            .onHover { hovering in
-                                if hovering {
-                                    selectFocused(item, triggerHaptic: false)
-                                }
-                            }
-                            .opacity(appeared ? 1 : 0)
-                            .scaleEffect(appeared ? 1 : 0.84)
-                            .rotation3DEffect(
-                                .degrees(appeared ? 0 : 14),
-                                axis: (x: 1, y: 0, z: 0),
-                                perspective: 0.6
-                            )
-                            .animation(
-                                reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.80).delay(Double(min(index, 12)) * 0.02),
-                                value: appeared
-                            )
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 6)
-                    .padding(.bottom, 32)
-                    .coordinateSpace(name: "TrophyVaultGridSpace")
-                    .onPreferenceChange(AchievementTileFrameKey.self) { frames in
-                        tileFrames = frames
-                    }
-                    .simultaneousGesture(
-                        LongPressGesture(minimumDuration: 0.14)
-                            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("TrophyVaultGridSpace")))
-                            .onChanged { value in
-                                switch value {
-                                case .second(true, let drag):
-                                    isScrubbingTiles = true
-                                    if let location = drag?.location,
-                                       let hitID = tileFrames.first(where: { $0.value.contains(location) })?.key,
-                                       let hitItem = filteredAchievements.first(where: { $0.id == hitID }) {
-                                        selectFocused(hitItem)
+                                .onHover { hovering in
+                                    if hovering {
+                                        selectFocused(item, triggerHaptic: false)
                                     }
-                                default:
-                                    break
                                 }
+                                .opacity(appeared ? 1 : 0)
+                                .scaleEffect(appeared ? 1 : 0.84)
+                                .rotation3DEffect(
+                                    .degrees(appeared ? 0 : 14),
+                                    axis: (x: 1, y: 0, z: 0),
+                                    perspective: 0.6
+                                )
+                                .animation(
+                                    reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.80).delay(Double(min(index, 12)) * 0.02),
+                                    value: appeared
+                                )
                             }
-                            .onEnded { _ in
-                                isScrubbingTiles = false
-                            }
-                    )
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.top, 6)
+                        .padding(.bottom, 22)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    if filteredAchievements.count > 1 {
+                        scrubberDock(scrollProxy: scrollProxy)
+                            .padding(.horizontal, 18)
+                            .padding(.bottom, 10)
+                    }
                 }
-                .scrollDisabled(isScrubbingTiles)
             }
             .scaleEffect(appeared ? 1.0 : 1.14)
             .opacity(appeared ? 1.0 : 0.0)
@@ -627,6 +596,70 @@ struct AchievementsVaultOverlay: View {
             .clipShape(Capsule())
         }
         .buttonStyle(BounceButtonStyle())
+    }
+
+    @ViewBuilder
+    private func scrubberDock(scrollProxy: ScrollViewProxy) -> some View {
+        let items = filteredAchievements
+        GeometryReader { geo in
+            let count = max(items.count, 1)
+            HStack(spacing: 0) {
+                ForEach(items) { item in
+                    let isUnlocked = user.unlockedAchievements.contains(item.id)
+                    let isFocused = focusedAchievement.id == item.id
+                    let accent = isUnlocked ? item.color : item.rarity.badgeColor
+
+                    ZStack {
+                        if isFocused {
+                            Circle()
+                                .fill(accent.opacity(0.24))
+                                .frame(width: 28, height: 28)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(accent.opacity(0.9), lineWidth: 1.2)
+                                )
+                        }
+
+                        Image(systemName: item.icon)
+                            .font(.system(size: isFocused ? 13 : 10, weight: .bold))
+                            .foregroundStyle(
+                                isFocused
+                                ? accent
+                                : (isUnlocked ? accent.opacity(0.75) : EditorialPalette.oat.opacity(0.32))
+                            )
+                            .scaleEffect(isFocused ? 1.12 : 1.0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let width = max(geo.size.width, 1)
+                        let normalized = min(max(value.location.x / width, 0), 0.9999)
+                        let idx = min(count - 1, max(0, Int(normalized * CGFloat(count))))
+                        let target = items[idx]
+                        if focusedAchievement.id != target.id {
+                            selectFocused(target)
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                scrollProxy.scrollTo(target.id, anchor: .center)
+                            }
+                        }
+                    }
+            )
+        }
+        .frame(height: 40)
+        .padding(.horizontal, 10)
+        .background(
+            Capsule()
+                .fill(Color(hex: 0x161820).opacity(0.96))
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(0.35), radius: 14, y: 6)
     }
 }
 

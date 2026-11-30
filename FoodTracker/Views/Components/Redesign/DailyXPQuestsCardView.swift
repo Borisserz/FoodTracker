@@ -290,10 +290,10 @@ struct DailyXPQuestsCardView: View {
                         Button(action: acceptAllQuests) {
                             Text(String(localized: "Accept All"))
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundStyle(EditorialPalette.textOnOat)
+                                .foregroundStyle(EditorialPalette.oat)
                                 .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                                .background(EditorialPalette.inkPrimary)
+                                .padding(.vertical, 5)
+                                .background(EditorialPalette.cardDark)
                                 .clipShape(Capsule())
                         }
                         .buttonStyle(BounceButtonStyle())

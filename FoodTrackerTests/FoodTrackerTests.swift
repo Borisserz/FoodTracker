@@ -1277,4 +1277,84 @@ final class AppStoreReadinessTests: XCTestCase {
         XCTAssertEqual(MoreTabHealthLinkTarget.destination(hasUser: true), .appleHealthSettings)
         XCTAssertEqual(MoreTabHealthLinkTarget.destination(hasUser: false), .profileWrapper)
     }
+
+    func testGoalsTabPaceAndProgressMathHelpers() {
+        // Lose 5 kg at -450 kcal/day (~0.409 kg/week -> ~12 weeks)
+        let loseWeeks = GoalsTabView.estimatedWeeksToGoal(
+            goalType: "lose",
+            currentWeight: 80.0,
+            targetWeight: 75.0,
+            dailyCalorieDelta: -450
+        )
+        XCTAssertEqual(loseWeeks, 12)
+
+        // Gain 3 kg at +350 kcal/day (~0.318 kg/week -> ~9 weeks)
+        let gainWeeks = GoalsTabView.estimatedWeeksToGoal(
+            goalType: "gain",
+            currentWeight: 65.0,
+            targetWeight: 68.0,
+            dailyCalorieDelta: 350
+        )
+        XCTAssertEqual(gainWeeks, 9)
+
+        // Maintain or already reached returns nil
+        XCTAssertNil(GoalsTabView.estimatedWeeksToGoal(goalType: "maintain", currentWeight: 75.0, targetWeight: 75.0, dailyCalorieDelta: 0))
+        XCTAssertNil(GoalsTabView.estimatedWeeksToGoal(goalType: "lose", currentWeight: 74.5, targetWeight: 75.0, dailyCalorieDelta: -450))
+        XCTAssertNil(GoalsTabView.estimatedWeeksToGoal(goalType: "gain", currentWeight: 70.0, targetWeight: 68.0, dailyCalorieDelta: 350))
+
+        // Weight change so far & remaining to target
+        XCTAssertEqual(GoalsTabView.weightChangeSoFar(startWeight: 82.0, currentWeight: 79.5), -2.5, accuracy: 0.001)
+        XCTAssertEqual(GoalsTabView.weightChangeSoFar(startWeight: 64.0, currentWeight: 66.2), 2.2, accuracy: 0.001)
+        XCTAssertEqual(GoalsTabView.remainingWeightToTarget(goalType: "lose", currentWeight: 79.5, targetWeight: 75.0), 4.5, accuracy: 0.001)
+        XCTAssertEqual(GoalsTabView.remainingWeightToTarget(goalType: "lose", currentWeight: 74.0, targetWeight: 75.0), 0.0, accuracy: 0.001)
+        XCTAssertEqual(GoalsTabView.remainingWeightToTarget(goalType: "gain", currentWeight: 66.0, targetWeight: 70.0), 4.0, accuracy: 0.001)
+        XCTAssertEqual(GoalsTabView.remainingWeightToTarget(goalType: "maintain", currentWeight: 76.2, targetWeight: 75.0), 1.2, accuracy: 0.001)
+
+        // GoalArchetype strategy order & pace metadata
+        XCTAssertEqual(MetabolicTDEEGaugeView.GoalArchetype.displayOrder, [.cut, .longevity, .leanBulk])
+        XCTAssertEqual(MetabolicTDEEGaugeView.GoalArchetype.cut.dailyCalorieDelta, -450)
+        XCTAssertEqual(MetabolicTDEEGaugeView.GoalArchetype.longevity.dailyCalorieDelta, 0)
+        XCTAssertEqual(MetabolicTDEEGaugeView.GoalArchetype.leanBulk.dailyCalorieDelta, 350)
+        XCTAssertEqual(MetabolicTDEEGaugeView.GoalArchetype.cut.estimatedWeeklyPaceKg, -0.4, accuracy: 0.05)
+        XCTAssertEqual(MetabolicTDEEGaugeView.GoalArchetype.longevity.estimatedWeeklyPaceKg, 0.0, accuracy: 0.01)
+        XCTAssertEqual(MetabolicTDEEGaugeView.GoalArchetype.leanBulk.estimatedWeeklyPaceKg, 0.3, accuracy: 0.05)
+    }
+
+    func testGoalsAndTrophyVaultKeysLocalizedAcrossAllSevenLocales() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let catalogURL = projectRoot.appendingPathComponent("Localizable.xcstrings")
+        let data = try Data(contentsOf: catalogURL)
+        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let strings = try XCTUnwrap(json["strings"] as? [String: Any])
+
+        let requiredKeys = [
+            "DAILY CALORIE PLAN",
+            "Choose Your Goal",
+            "Daily Goal",
+            "Steady weight",
+            "Goal updated • %lld kcal/day",
+            "%@ left",
+            "So far: %@",
+            "Est. ~%lld weeks",
+            "Within target range",
+            "Start",
+            "Current",
+            "Target",
+            "Tap to edit",
+            "Tap any tile or slide the dock below to inspect"
+        ]
+
+        for key in requiredKeys {
+            let entry = try XCTUnwrap(strings[key] as? [String: Any], "Missing localization key: \(key)")
+            let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any], "Missing localizations for: \(key)")
+            for locale in ["en", "ru", "de", "es", "fr", "it", "pt-PT"] {
+                let locDict = try XCTUnwrap(localizations[locale] as? [String: Any], "Missing \(locale) for: \(key)")
+                let unit = try XCTUnwrap(locDict["stringUnit"] as? [String: Any])
+                let val = unit["value"] as? String ?? ""
+                XCTAssertFalse(val.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "Empty \(locale) for \(key)")
+            }
+        }
+    }
 }
