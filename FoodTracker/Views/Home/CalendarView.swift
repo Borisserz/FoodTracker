@@ -212,12 +212,14 @@ struct FullCalendarSheet: View {
     @State private var calendarSync = AppleCalendarSyncManager()
     @State private var displayedMonth: Date
     @State private var previewDate: Date
-    @State private var outgoingMonth: Date?
-    @State private var flipProgress: Double = 0
-    @State private var isFlippingForward: Bool = true
+    @State private var turningMonth: Date?
+    @State private var underMonth: Date?
+    @State private var leafProgress: Double = 0
+    @State private var isForwardFlip: Bool = true
     @State private var flipToken: UUID = UUID()
-    @State private var dragTranslation: CGFloat = 0
     @State private var isDraggingHorizontally: Bool = false
+    @State private var isAnimatingProgrammaticFlip: Bool = false
+    @State private var rubberBandTilt: Double = 0
 
     private let calendar = Calendar.current
 
@@ -272,7 +274,8 @@ struct FullCalendarSheet: View {
         Self.yearFormatter.string(from: date)
     }
 
-    private func turnPage(by monthDelta: Int, initialProgress: Double = 0) {
+    private func turnPage(by monthDelta: Int) {
+        guard !isAnimatingProgrammaticFlip else { return }
         guard let targetMonth = calendar.date(byAdding: .month, value: monthDelta, to: displayedMonth) else { return }
         if monthDelta > 0 && targetMonth > currentMonthStart { return }
 
@@ -280,19 +283,81 @@ struct FullCalendarSheet: View {
 
         let token = UUID()
         flipToken = token
-        outgoingMonth = displayedMonth
-        displayedMonth = targetMonth
-        isFlippingForward = monthDelta > 0
-        flipProgress = max(0, min(0.25, initialProgress))
+        isAnimatingProgrammaticFlip = true
 
-        withAnimation(.easeInOut(duration: 0.42)) {
-            flipProgress = 1
+        if monthDelta > 0 {
+            underMonth = targetMonth
+            turningMonth = displayedMonth
+            isForwardFlip = true
+            leafProgress = 0
+            displayedMonth = targetMonth
+
+            DispatchQueue.main.async {
+                guard flipToken == token else { return }
+                withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.40)) {
+                    leafProgress = 1
+                }
+            }
+        } else {
+            underMonth = displayedMonth
+            turningMonth = targetMonth
+            isForwardFlip = false
+            leafProgress = 1
+            displayedMonth = targetMonth
+
+            DispatchQueue.main.async {
+                guard flipToken == token else { return }
+                withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.40)) {
+                    leafProgress = 0
+                }
+            }
         }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.44) {
             guard flipToken == token else { return }
-            outgoingMonth = nil
-            flipProgress = 0
+            turningMonth = nil
+            underMonth = nil
+            leafProgress = 0
+            isAnimatingProgrammaticFlip = false
+        }
+    }
+
+    private func completeInteractiveFlip(targetMonth: Date, forward: Bool) {
+        HapticManager.shared.impact(style: .light)
+        let token = UUID()
+        flipToken = token
+        isAnimatingProgrammaticFlip = true
+        displayedMonth = targetMonth
+
+        withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.32)) {
+            leafProgress = forward ? 1 : 0
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            guard flipToken == token else { return }
+            turningMonth = nil
+            underMonth = nil
+            leafProgress = 0
+            isAnimatingProgrammaticFlip = false
+        }
+    }
+
+    private func cancelInteractiveFlip(forward: Bool) {
+        let token = UUID()
+        flipToken = token
+        isAnimatingProgrammaticFlip = true
+
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+            leafProgress = forward ? 0 : 1
+            rubberBandTilt = 0
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) {
+            guard flipToken == token else { return }
+            turningMonth = nil
+            underMonth = nil
+            leafProgress = 0
+            isAnimatingProgrammaticFlip = false
         }
     }
 
@@ -398,151 +463,121 @@ struct FullCalendarSheet: View {
                     .padding(.trailing, 2)
                     .offset(x: 2, y: 4.5)
 
-                // Active Book Pages Container
-                ZStack {
-                    if let outgoing = outgoingMonth {
-                        if isFlippingForward {
-                            // Incoming next month revealed cleanly underneath
-                            bookPageView(for: displayedMonth, dayMap: dayMap)
-                                .scaleEffect(0.975 + 0.025 * flipProgress)
-                                .overlay(
-                                    LinearGradient(
-                                        colors: [
-                                            Color.black.opacity(0.14 * (1 - flipProgress)),
-                                            Color.clear
-                                        ],
-                                        startPoint: .leading,
-                                        endPoint: .trailing
-                                    )
-                                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                                    .padding(.leading, 8)
-                                    .allowsHitTesting(false)
+                // Active Book Pages Container (Spiral Rings stay FIXED on top while only paper turns)
+                ZStack(alignment: .leading) {
+                    if let turning = turningMonth, let bottom = underMonth {
+                        // Underlying page with cast shadow from the turning paper leaf
+                        bookPageView(for: bottom, dayMap: dayMap)
+                            .scaleEffect(0.985 + 0.015 * leafProgress, anchor: UnitPoint(x: 0.075, y: 0.5))
+                            .overlay(
+                                LinearGradient(
+                                    colors: [
+                                        Color.black.opacity(0.16 * (1 - leafProgress)),
+                                        Color.black.opacity(0.04 * (1 - leafProgress)),
+                                        Color.clear
+                                    ],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
                                 )
+                                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                .padding(.leading, 8)
+                                .allowsHitTesting(false)
+                            )
 
-                            // Outgoing page turning around left spine (never exceeds -84° so no back-face distortion)
-                            bookPageView(for: outgoing, dayMap: dayMap)
-                                .overlay(
-                                    LinearGradient(
-                                        colors: [
-                                            Color.clear,
-                                            Color.white.opacity(0.28 * sin(flipProgress * .pi)),
-                                            Color.black.opacity(0.12 * flipProgress)
-                                        ],
-                                        startPoint: .leading,
-                                        endPoint: .trailing
-                                    )
-                                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                                    .padding(.leading, 8)
-                                    .allowsHitTesting(false)
-                                )
-                                .compositingGroup()
-                                .rotation3DEffect(
-                                    .degrees(-84 * flipProgress),
-                                    axis: (x: 0, y: 1, z: 0),
-                                    anchor: .leading,
-                                    anchorZ: 0,
-                                    perspective: 0.20
-                                )
-                                .opacity(max(0, 1.0 - pow(flipProgress, 1.75)))
-                        } else {
-                            // Current month resting underneath
-                            bookPageView(for: outgoing, dayMap: dayMap)
-                                .overlay(
-                                    Color.black.opacity(0.10 * (1 - flipProgress))
-                                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                                        .padding(.leading, 8)
-                                        .allowsHitTesting(false)
-                                )
-
-                            // Previous month turning back onto the book from -84° to 0°
-                            bookPageView(for: displayedMonth, dayMap: dayMap)
-                                .overlay(
-                                    LinearGradient(
-                                        colors: [
-                                            Color.clear,
-                                            Color.white.opacity(0.24 * sin(flipProgress * .pi)),
-                                            Color.black.opacity(0.10 * (1 - flipProgress))
-                                        ],
-                                        startPoint: .leading,
-                                        endPoint: .trailing
-                                    )
-                                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                                    .padding(.leading, 8)
-                                    .allowsHitTesting(false)
-                                )
-                                .compositingGroup()
-                                .rotation3DEffect(
-                                    .degrees(-84 * (1 - flipProgress)),
-                                    axis: (x: 0, y: 1, z: 0),
-                                    anchor: .leading,
-                                    anchorZ: 0,
-                                    perspective: 0.20
-                                )
-                                .opacity(min(1, flipProgress / 0.22))
-                        }
+                        // Turning paper leaf rotating around the punched-hole spine axis
+                        bookPageView(for: turning, dayMap: dayMap)
+                            .modifier(SketchbookLeafTurnModifier(progress: leafProgress))
                     } else {
-                        // Resting page with live interactive tilt while swiping
-                        let interactiveAngle: Double = {
-                            if dragTranslation < 0 {
-                                return max(-18, Double(dragTranslation) * 0.11)
-                            } else {
-                                return min(12, Double(dragTranslation) * 0.08)
-                            }
-                        }()
                         bookPageView(for: displayedMonth, dayMap: dayMap)
-                            .compositingGroup()
                             .rotation3DEffect(
-                                .degrees(interactiveAngle),
+                                .degrees(rubberBandTilt),
                                 axis: (x: 0, y: 1, z: 0),
-                                anchor: .leading,
+                                anchor: UnitPoint(x: 0.075, y: 0.5),
                                 anchorZ: 0,
-                                perspective: 0.18
+                                perspective: 0.12
                             )
                     }
+                }
+                .overlay(alignment: .leading) {
+                    // Fixed metallic spiral rings anchored on the spine above the turning leaves
+                    SketchbookSpineWiresView()
                 }
                 .contentShape(Rectangle())
                 .shadow(color: Color.black.opacity(0.08), radius: 16, x: 0, y: 8)
                 .simultaneousGesture(
-                    DragGesture(minimumDistance: 12, coordinateSpace: .local)
+                    DragGesture(minimumDistance: 10, coordinateSpace: .local)
                         .onChanged { value in
-                            guard outgoingMonth == nil else { return }
-                            guard abs(value.translation.width) > abs(value.translation.height) * 0.85 else { return }
-                            if abs(value.translation.width) > 10 {
+                            guard !isAnimatingProgrammaticFlip else { return }
+                            let dx = value.translation.width
+                            let dy = value.translation.height
+                            guard abs(dx) > abs(dy) * 0.85 else { return }
+
+                            if abs(dx) > 8 {
                                 isDraggingHorizontally = true
                             }
-                            if value.translation.width < 0 && !canGoNextMonth {
-                                dragTranslation = value.translation.width * 0.14
+
+                            // If a button-triggered flip is winding down, ignore drag until settled unless already dragging
+                            if turningMonth == nil {
+                                if dx < -8 {
+                                    if canGoNextMonth,
+                                       let nextMonth = calendar.date(byAdding: .month, value: 1, to: displayedMonth) {
+                                        flipToken = UUID()
+                                        underMonth = nextMonth
+                                        turningMonth = displayedMonth
+                                        isForwardFlip = true
+                                        leafProgress = min(0.58, Double(-dx) / 210.0)
+                                    } else {
+                                        rubberBandTilt = max(-7, Double(dx) * 0.05)
+                                    }
+                                } else if dx > 8,
+                                          let prevMonth = calendar.date(byAdding: .month, value: -1, to: displayedMonth) {
+                                    flipToken = UUID()
+                                    underMonth = displayedMonth
+                                    turningMonth = prevMonth
+                                    isForwardFlip = false
+                                    leafProgress = max(0.36, 1.0 - Double(dx) / 210.0)
+                                }
+                            } else if isForwardFlip {
+                                // Only update if dragging left; clamp cleanly
+                                leafProgress = min(0.62, max(0, Double(-dx) / 210.0))
                             } else {
-                                dragTranslation = value.translation.width
+                                // Dragging right pulls previous leaf from 1.0 down toward 0.0
+                                leafProgress = max(0.32, min(1.0, 1.0 - Double(dx) / 210.0))
                             }
                         }
                         .onEnded { value in
-                            let horizontal = value.translation.width
+                            let dx = value.translation.width
                             let predicted = value.predictedEndTranslation.width
-                            let vertical = abs(value.translation.height)
-                            let dragRatio = min(0.18, abs(horizontal) / 260.0)
+                            let dy = abs(value.translation.height)
 
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                                 isDraggingHorizontally = false
                             }
 
-                            guard abs(horizontal) > vertical * 0.85 else {
-                                withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                    dragTranslation = 0
+                            guard !isAnimatingProgrammaticFlip else { return }
+
+                            if rubberBandTilt != 0 {
+                                withAnimation(.spring(response: 0.25, dampingFraction: 0.82)) {
+                                    rubberBandTilt = 0
                                 }
+                            }
+
+                            guard let target = isForwardFlip ? underMonth : turningMonth,
+                                  turningMonth != nil else {
                                 return
                             }
 
-                            if (horizontal < -30 || predicted < -80) && canGoNextMonth {
-                                dragTranslation = 0
-                                turnPage(by: 1, initialProgress: dragRatio)
-                            } else if horizontal > 30 || predicted > 80 {
-                                dragTranslation = 0
-                                turnPage(by: -1, initialProgress: dragRatio)
+                            guard abs(dx) > dy * 0.85 else {
+                                cancelInteractiveFlip(forward: isForwardFlip)
+                                return
+                            }
+
+                            if isForwardFlip && (dx < -30 || predicted < -80) {
+                                completeInteractiveFlip(targetMonth: target, forward: true)
+                            } else if !isForwardFlip && (dx > 30 || predicted > 80) {
+                                completeInteractiveFlip(targetMonth: target, forward: false)
                             } else {
-                                withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                    dragTranslation = 0
-                                }
+                                cancelInteractiveFlip(forward: isForwardFlip)
                             }
                         }
                 )
@@ -695,6 +730,9 @@ struct FullCalendarSheet: View {
                 )
                 .frame(width: 24)
 
+                // Punched paper slots inside each leaf (stationary metallic rings sit on top)
+                SketchbookPaperSlotsView()
+
                 // Top-Right Silk Bookmark Ribbon
                 VStack {
                     HStack {
@@ -715,9 +753,6 @@ struct FullCalendarSheet: View {
                 .stroke(Color.black.opacity(0.07), lineWidth: 1)
         )
         .padding(.leading, 8)
-        .overlay(alignment: .leading) {
-            SketchbookSpineRingsView()
-        }
     }
 
     @ViewBuilder
@@ -982,13 +1017,88 @@ struct FullCalendarSheet: View {
     }()
 }
 
-// MARK: - Sketchbook Twin-Loop Spiral Rings
+// MARK: - Sketchbook Leaf Turn Animation & Fixed Twin-Loop Rings
 
-private struct SketchbookSpineRingsView: View {
+private struct SketchbookLeafTurnModifier: ViewModifier, Animatable {
+    var progress: Double // 0.0 = flat on stack, 1.0 = turned off to the left
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let clamped = max(0, min(1, progress))
+        let angle = -68.0 * clamped
+        let offsetX = -24.0 * pow(clamped, 1.35)
+        let offsetY = -5.0 * sin(clamped * .pi)
+        let scale = 1.0 - 0.045 * clamped
+        let sheen = sin(clamped * .pi)
+        let opacity: Double = clamped <= 0.42
+            ? 1.0
+            : max(0.0, 1.0 - pow((clamped - 0.42) / 0.58, 1.25))
+
+        return content
+            .overlay(
+                LinearGradient(
+                    colors: [
+                        Color.black.opacity(0.10 * clamped),
+                        Color.white.opacity(0.26 * sheen),
+                        Color.clear
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .padding(.leading, 8)
+                .allowsHitTesting(false)
+            )
+            .compositingGroup()
+            .scaleEffect(scale)
+            .offset(x: offsetX, y: offsetY)
+            .rotation3DEffect(
+                .degrees(angle),
+                axis: (x: 0, y: 1, z: 0),
+                anchor: UnitPoint(x: 0.075, y: 0.5),
+                anchorZ: 0,
+                perspective: 0.12
+            )
+            .opacity(opacity)
+    }
+}
+
+private struct SketchbookPaperSlotsView: View {
     var body: some View {
         VStack {
             ForEach(0..<7, id: \.self) { index in
-                SketchbookTwinRingCell()
+                // Punched Rounded-Square Paper Slot (at x = 10.5 inside paper -> 18.5 in outer coordinates)
+                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(hex: 0x524B42),
+                                Color(hex: 0x8F8678),
+                                Color(hex: 0xC6BEB0)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 9, height: 15)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                            .stroke(Color.black.opacity(0.32), lineWidth: 0.9)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                            .stroke(Color.white.opacity(0.75), lineWidth: 0.8)
+                            .offset(x: 0.6, y: 0.6)
+                            .mask(
+                                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                            )
+                    )
+                    .frame(height: 22)
+                    .offset(x: 10.5)
 
                 if index < 6 {
                     Spacer(minLength: 0)
@@ -1000,38 +1110,25 @@ private struct SketchbookSpineRingsView: View {
     }
 }
 
-private struct SketchbookTwinRingCell: View {
+private struct SketchbookSpineWiresView: View {
+    var body: some View {
+        VStack {
+            ForEach(0..<7, id: \.self) { index in
+                SketchbookTwinWireCell()
+
+                if index < 6 {
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(.vertical, 24)
+        .allowsHitTesting(false)
+    }
+}
+
+private struct SketchbookTwinWireCell: View {
     var body: some View {
         ZStack(alignment: .leading) {
-            // Punched Rounded-Square Paper Slot (x = 18.5...27.5, y = 3.5...18.5)
-            // Sized cleanly taller than the twin wires so both wires enter squarely inside the slot.
-            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color(hex: 0x524B42),
-                            Color(hex: 0x8F8678),
-                            Color(hex: 0xC6BEB0)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: 9, height: 15)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                        .stroke(Color.black.opacity(0.32), lineWidth: 0.9)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                        .stroke(Color.white.opacity(0.75), lineWidth: 0.8)
-                        .offset(x: 0.6, y: 0.6)
-                        .mask(
-                            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                        )
-                )
-                .offset(x: 18.5)
-
             // Twin-Wire Cast Shadow onto paper
             VStack(spacing: 3) {
                 SketchbookWireArcShape()
@@ -1044,7 +1141,7 @@ private struct SketchbookTwinRingCell: View {
             .offset(x: 0.5, y: 2.0)
             .blur(radius: 0.9)
 
-            // Twin-Wire Metallic C-Loops wrapping from left edge into the slot center (x = 22.5)
+            // Twin-Wire Metallic C-Loops wrapping from left edge into the slot center (x = 23.0)
             VStack(spacing: 3) {
                 singleMetallicWire
                 singleMetallicWire
