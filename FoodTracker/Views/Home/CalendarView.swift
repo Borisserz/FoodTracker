@@ -229,8 +229,8 @@ struct FullCalendarSheet: View {
     }
 
     private var calorieGoal: Double {
-        let goal = users.first?.calorieGoal ?? 2000
-        return Double(max(1, goal))
+        let goal = users.first?.dailyCaloriesGoal ?? 0
+        return Double(goal > 0 ? goal : 2000)
     }
 
     private var summaryByDay: [Date: DailySummary] {
@@ -748,7 +748,7 @@ struct FullCalendarSheet: View {
                     Circle()
                         .trim(from: 0, to: ringProgress)
                         .stroke(
-                            isSelected ? Color.white : (ringProgress >= 0.85 ? Color.green : Color.orange),
+                            isSelected ? Color.white : ringColor(calories: calories),
                             style: StrokeStyle(lineWidth: 2.2, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
@@ -846,10 +846,21 @@ struct FullCalendarSheet: View {
         return (tracked, avg)
     }
 
+    private func ringColor(calories: Double) -> Color {
+        let ratio = calories / calorieGoal
+        if ratio >= 0.80 && ratio <= 1.15 {
+            return .green
+        } else if ratio > 1.15 {
+            return .themePeach
+        } else {
+            return .orange
+        }
+    }
+
     private func calendarGridDays(for monthDate: Date) -> [Date?] {
         guard let monthInterval = calendar.dateInterval(of: .month, for: monthDate),
               let dayRange = calendar.range(of: .day, in: .month, for: monthDate) else {
-            return []
+            return Array(repeating: nil, count: 42)
         }
 
         let firstWeekday = calendar.component(.weekday, from: monthInterval.start)
@@ -860,6 +871,10 @@ struct FullCalendarSheet: View {
             if let date = calendar.date(byAdding: .day, value: dayOffset, to: monthInterval.start) {
                 cells.append(date)
             }
+        }
+        // Pad to 42 cells (6 rows x 7 columns) so every book page has identical height during flips
+        while cells.count < 42 {
+            cells.append(nil)
         }
         return cells
     }
