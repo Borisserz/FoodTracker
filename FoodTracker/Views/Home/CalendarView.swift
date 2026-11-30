@@ -294,7 +294,7 @@ struct FullCalendarSheet: View {
 
             DispatchQueue.main.async {
                 guard flipToken == token else { return }
-                withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.40)) {
+                withAnimation(.timingCurve(0.24, 0.96, 0.34, 1.0, duration: 0.48)) {
                     leafProgress = 1
                 }
             }
@@ -307,13 +307,13 @@ struct FullCalendarSheet: View {
 
             DispatchQueue.main.async {
                 guard flipToken == token else { return }
-                withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.40)) {
+                withAnimation(.timingCurve(0.24, 0.96, 0.34, 1.0, duration: 0.48)) {
                     leafProgress = 0
                 }
             }
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.44) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.51) {
             guard flipToken == token else { return }
             turningMonth = nil
             underMonth = nil
@@ -329,11 +329,11 @@ struct FullCalendarSheet: View {
         isAnimatingProgrammaticFlip = true
         displayedMonth = targetMonth
 
-        withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.32)) {
+        withAnimation(.timingCurve(0.22, 0.98, 0.34, 1.0, duration: 0.34)) {
             leafProgress = forward ? 1 : 0
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.37) {
             guard flipToken == token else { return }
             turningMonth = nil
             underMonth = nil
@@ -463,30 +463,14 @@ struct FullCalendarSheet: View {
                     .padding(.trailing, 2)
                     .offset(x: 2, y: 4.5)
 
-                // Active Book Pages Container (Spiral Rings stay FIXED on top while only paper turns)
+                // Active Book Pages Container (Spiral Rings stay FIXED on top while paper curls/peels)
                 ZStack(alignment: .leading) {
                     if let turning = turningMonth, let bottom = underMonth {
-                        // Underlying page with cast shadow from the turning paper leaf
-                        bookPageView(for: bottom, dayMap: dayMap)
-                            .scaleEffect(0.985 + 0.015 * leafProgress, anchor: UnitPoint(x: 0.075, y: 0.5))
-                            .overlay(
-                                LinearGradient(
-                                    colors: [
-                                        Color.black.opacity(0.16 * (1 - leafProgress)),
-                                        Color.black.opacity(0.04 * (1 - leafProgress)),
-                                        Color.clear
-                                    ],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                                .padding(.leading, 8)
-                                .allowsHitTesting(false)
-                            )
-
-                        // Turning paper leaf rotating around the punched-hole spine axis
-                        bookPageView(for: turning, dayMap: dayMap)
-                            .modifier(SketchbookLeafTurnModifier(progress: leafProgress))
+                        SketchbookCurlStage(
+                            progress: leafProgress,
+                            bottomPage: bookPageView(for: bottom, dayMap: dayMap),
+                            topPage: bookPageView(for: turning, dayMap: dayMap)
+                        )
                     } else {
                         bookPageView(for: displayedMonth, dayMap: dayMap)
                             .rotation3DEffect(
@@ -494,12 +478,12 @@ struct FullCalendarSheet: View {
                                 axis: (x: 0, y: 1, z: 0),
                                 anchor: UnitPoint(x: 0.075, y: 0.5),
                                 anchorZ: 0,
-                                perspective: 0.12
+                                perspective: 0.10
                             )
                     }
                 }
                 .overlay(alignment: .leading) {
-                    // Fixed metallic spiral rings anchored on the spine above the turning leaves
+                    // Fixed metallic spiral rings anchored on the spine above the curling leaves
                     SketchbookSpineWiresView()
                 }
                 .contentShape(Rectangle())
@@ -516,7 +500,6 @@ struct FullCalendarSheet: View {
                                 isDraggingHorizontally = true
                             }
 
-                            // If a button-triggered flip is winding down, ignore drag until settled unless already dragging
                             if turningMonth == nil {
                                 if dx < -8 {
                                     if canGoNextMonth,
@@ -525,7 +508,7 @@ struct FullCalendarSheet: View {
                                         underMonth = nextMonth
                                         turningMonth = displayedMonth
                                         isForwardFlip = true
-                                        leafProgress = min(0.58, Double(-dx) / 210.0)
+                                        leafProgress = min(0.76, Double(-dx) / 240.0)
                                     } else {
                                         rubberBandTilt = max(-7, Double(dx) * 0.05)
                                     }
@@ -535,14 +518,12 @@ struct FullCalendarSheet: View {
                                     underMonth = displayedMonth
                                     turningMonth = prevMonth
                                     isForwardFlip = false
-                                    leafProgress = max(0.36, 1.0 - Double(dx) / 210.0)
+                                    leafProgress = max(0.24, 1.0 - Double(dx) / 240.0)
                                 }
                             } else if isForwardFlip {
-                                // Only update if dragging left; clamp cleanly
-                                leafProgress = min(0.62, max(0, Double(-dx) / 210.0))
+                                leafProgress = min(0.80, max(0, Double(-dx) / 240.0))
                             } else {
-                                // Dragging right pulls previous leaf from 1.0 down toward 0.0
-                                leafProgress = max(0.32, min(1.0, 1.0 - Double(dx) / 210.0))
+                                leafProgress = max(0.20, min(1.0, 1.0 - Double(dx) / 240.0))
                             }
                         }
                         .onEnded { value in
@@ -1017,53 +998,206 @@ struct FullCalendarSheet: View {
     }()
 }
 
-// MARK: - Sketchbook Leaf Turn Animation & Fixed Twin-Loop Rings
+// MARK: - Sketchbook Paper Curl Stage & Fixed Twin-Loop Rings
 
-private struct SketchbookLeafTurnModifier: ViewModifier, Animatable {
-    var progress: Double // 0.0 = flat on stack, 1.0 = turned off to the left
+private struct SketchbookCurlStage<BottomPage: View, TopPage: View>: View, Animatable {
+    var progress: Double // 0.0 = TopPage flat on stack, 1.0 = TopPage peeled cleanly left revealing BottomPage
+    let bottomPage: BottomPage
+    let topPage: TopPage
 
     var animatableData: Double {
         get { progress }
         set { progress = newValue }
     }
 
-    func body(content: Content) -> some View {
-        let clamped = max(0, min(1, progress))
-        let angle = -68.0 * clamped
-        let offsetX = -24.0 * pow(clamped, 1.35)
-        let offsetY = -5.0 * sin(clamped * .pi)
-        let scale = 1.0 - 0.045 * clamped
-        let sheen = sin(clamped * .pi)
-        let opacity: Double = clamped <= 0.42
-            ? 1.0
-            : max(0.0, 1.0 - pow((clamped - 0.42) / 0.58, 1.25))
+    var body: some View {
+        let p = max(0.0, min(1.0, progress))
+        let peelStrength = sin(p * .pi)
+        let topFadeOpacity: Double = p > 0.86 ? max(0.0, (1.0 - p) / 0.14) : 1.0
 
-        return content
-            .overlay(
-                LinearGradient(
-                    colors: [
-                        Color.black.opacity(0.10 * clamped),
-                        Color.white.opacity(0.26 * sheen),
-                        Color.clear
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
+        ZStack(alignment: .leading) {
+            // 1. Underlying Page + Sweeping Cast Shadow directly beneath the curl fold
+            bottomPage
+                .scaleEffect(0.988 + 0.012 * p, anchor: UnitPoint(x: 0.075, y: 0.5))
+                .overlay {
+                    GeometryReader { geo in
+                        let paperWidth = max(1, geo.size.width)
+                        let foldX = paperWidth * (1.0 - p)
+                        let shadowW = 14.0 + 44.0 * peelStrength
+                        let shadowStrength = min(1.0, peelStrength * 1.35 + 0.12) * (1.0 - p * 0.35)
+
+                        ZStack(alignment: .leading) {
+                            // Soft ambient depth on newly revealed area
+                            Color.black.opacity(0.06 * (1.0 - p))
+
+                            // Rich cast shadow falling from the curled paper edge onto the lower sheet
+                            LinearGradient(
+                                colors: [
+                                    Color.black.opacity(0.28 * shadowStrength),
+                                    Color.black.opacity(0.11 * shadowStrength),
+                                    Color.clear
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                            .frame(width: shadowW)
+                            .offset(x: max(0, foldX - 2))
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .padding(.leading, 8)
+                    .allowsHitTesting(false)
+                }
+
+            // 2. Top Peeling Page (masked cleanly along the moving fold line + cylindrical back-curl flap)
+            topPage
+                .mask {
+                    GeometryReader { geo in
+                        let paperWidth = max(1, geo.size.width - 8)
+                        let foldX = 8.0 + paperWidth * (1.0 - p)
+                        HStack(spacing: 0) {
+                            Rectangle()
+                                .frame(width: max(0, foldX))
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
+                .overlay {
+                    GeometryReader { geo in
+                        let paperWidth = max(1, geo.size.width - 8)
+                        let foldX = paperWidth * (1.0 - p)
+                        let curlW = min(56.0, max(0, foldX)) * pow(peelStrength, 0.72)
+
+                        if curlW > 0.8 {
+                            ZStack(alignment: .leading) {
+                                // Subtle bending shade on front face right before the fold
+                                LinearGradient(
+                                    colors: [
+                                        Color.clear,
+                                        Color.black.opacity(0.09 * peelStrength)
+                                    ],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                                .frame(width: 24 * peelStrength)
+                                .offset(x: max(0, foldX - curlW - 24 * peelStrength))
+
+                                // Curled-back cream paper flap with ghost print lines & cylindrical specular sheen
+                                SketchbookCurlFlapView(
+                                    width: curlW,
+                                    height: geo.size.height,
+                                    lift: 4.5 * peelStrength,
+                                    peelStrength: peelStrength
+                                )
+                                .offset(x: max(0, foldX - curlW))
+                            }
+                            .frame(width: paperWidth, height: geo.size.height, alignment: .leading)
+                            .offset(x: 8)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+                .opacity(topFadeOpacity)
+        }
+    }
+}
+
+private struct SketchbookCurlFlapView: View {
+    let width: CGFloat
+    let height: CGFloat
+    let lift: CGFloat
+    let peelStrength: Double
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            // Back-of-page cream cylindrical body
+            SketchbookCurlFlapShape(lift: lift)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(hex: 0xDDD4C3),
+                            Color(hex: 0xF5F0E4),
+                            Color.white,
+                            Color(hex: 0xF6F2E7),
+                            Color(hex: 0xCFC5B3)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
                 )
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .padding(.leading, 8)
-                .allowsHitTesting(false)
-            )
-            .compositingGroup()
-            .scaleEffect(scale)
-            .offset(x: offsetX, y: offsetY)
-            .rotation3DEffect(
-                .degrees(angle),
-                axis: (x: 0, y: 1, z: 0),
-                anchor: UnitPoint(x: 0.075, y: 0.5),
-                anchorZ: 0,
-                perspective: 0.12
-            )
-            .opacity(opacity)
+
+            // Faint ghost notebook rules & soft ink bleed on the reverse side of the curled page
+            VStack(spacing: 14) {
+                ForEach(0..<14, id: \.self) { idx in
+                    Rectangle()
+                        .fill(Color.black.opacity(idx == 1 ? 0.08 : 0.035))
+                        .frame(height: idx == 1 ? 1.5 : 0.8)
+                        .padding(.horizontal, 6)
+                }
+            }
+            .padding(.vertical, 28)
+            .opacity(0.85 * peelStrength)
+            .mask(SketchbookCurlFlapShape(lift: lift))
+
+            // Specular cylindrical ridge highlight
+            SketchbookCurlFlapShape(lift: lift)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.clear,
+                            Color.white.opacity(0.55 * peelStrength),
+                            Color.clear
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+
+            // Crisp paper fold border
+            SketchbookCurlFlapShape(lift: lift)
+                .stroke(Color.black.opacity(0.11), lineWidth: 0.75)
+        }
+        .frame(width: width, height: height)
+        .shadow(color: Color.black.opacity(0.18 * peelStrength), radius: 7, x: 4, y: 2)
+    }
+}
+
+private struct SketchbookCurlFlapShape: Shape {
+    var lift: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let cornerR = min(14, rect.width * 0.35)
+        let topLeft = CGPoint(x: rect.minX, y: rect.minY)
+        let topRight = CGPoint(x: rect.maxX, y: rect.minY - lift * 0.45)
+        let bottomRight = CGPoint(x: rect.maxX, y: rect.maxY + lift * 0.45)
+        let bottomLeft = CGPoint(x: rect.minX, y: rect.maxY)
+
+        path.move(to: CGPoint(x: topLeft.x + cornerR, y: topLeft.y))
+        path.addQuadCurve(
+            to: topRight,
+            control: CGPoint(x: rect.midX, y: rect.minY - lift * 0.6)
+        )
+        path.addCurve(
+            to: bottomRight,
+            control1: CGPoint(x: rect.maxX + lift * 0.35, y: rect.height * 0.25),
+            control2: CGPoint(x: rect.maxX + lift * 0.35, y: rect.height * 0.75)
+        )
+        path.addQuadCurve(
+            to: CGPoint(x: bottomLeft.x + cornerR, y: bottomLeft.y),
+            control: CGPoint(x: rect.midX, y: rect.maxY + lift * 0.6)
+        )
+        path.addQuadCurve(
+            to: CGPoint(x: bottomLeft.x, y: bottomLeft.y - cornerR),
+            control: bottomLeft
+        )
+        path.addLine(to: CGPoint(x: topLeft.x, y: topLeft.y + cornerR))
+        path.addQuadCurve(
+            to: CGPoint(x: topLeft.x + cornerR, y: topLeft.y),
+            control: topLeft
+        )
+        path.closeSubpath()
+        return path
     }
 }
 
