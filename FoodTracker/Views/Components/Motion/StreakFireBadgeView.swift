@@ -36,11 +36,12 @@ public struct StreakFireBadgeView: View {
                     : AnyShapeStyle(Color.textGray.opacity(0.65))
                 )
 
-            Text("\(streakDays)d")
+            Text("\(streakDays)d streak")
                 .font(.system(size: 13, weight: isActive ? .bold : .semibold, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .lineLimit(1)
+                .minimumScaleFactor(0.82)
                 .foregroundStyle(isActive ? Color.primary.opacity(0.85) : Color.textGray.opacity(0.75))
         }
         .padding(.horizontal, 2)

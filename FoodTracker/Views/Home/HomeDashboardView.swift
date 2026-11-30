@@ -899,6 +899,8 @@ struct HeaderView: View {
                     Text(relativeDateString)
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .foregroundColor(.textGray)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
 
                     Text("•")
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
