@@ -25,6 +25,10 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>FoodTracker needs access to your camera to scan food barcodes, and analyze photos of your meals and restaurant menus using AI for accurate nutritional estimation.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>FoodTracker connects to your iPhone Calendar so you can view your daily schedule alongside your nutrition journal and save daily meal summaries to your calendar.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>FoodTracker connects to your iPhone Calendar so you can view your daily schedule alongside your nutrition journal and save daily meal summaries to your calendar.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>FoodTracker needs access to your Health data to read active energy burned, steps, body mass, and workouts. This allows us to accurately calculate your daily calorie goals and track your fitness progress.</string>
 	<key>NSHealthUpdateUsageDescription</key>

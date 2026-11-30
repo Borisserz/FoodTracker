@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import EventKit
 
 struct CalendarCarouselView: View {
     @Environment(\.scenePhase) private var scenePhase
@@ -208,6 +209,7 @@ struct FullCalendarSheet: View {
     @Query(sort: \DailySummary.date, order: .reverse) private var summaries: [DailySummary]
     @Query private var users: [User]
 
+    @State private var calendarSync = AppleCalendarSyncManager()
     @State private var displayedMonth: Date
     @State private var previewDate: Date
     @State private var outgoingMonth: Date?
@@ -351,6 +353,25 @@ struct FullCalendarSheet: View {
 
                 Spacer()
 
+                Button {
+                    Task {
+                        await calendarSync.connectAndLoad(month: displayedMonth)
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: calendarSync.isAuthorized ? "calendar.badge.checkmark" : "calendar.badge.plus")
+                            .font(.system(size: 12, weight: .bold))
+                        Text(calendarSync.isAuthorized ? "iCloud Synced" : "Apple Calendar")
+                            .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    }
+                    .foregroundColor(calendarSync.isAuthorized ? .green : .themePink)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background((calendarSync.isAuthorized ? Color.green : Color.themePink).opacity(0.11))
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(BounceButtonStyle())
+
                 Button(action: {
                     HapticManager.shared.impact(style: .light)
                     dismiss()
@@ -363,6 +384,12 @@ struct FullCalendarSheet: View {
             }
             .padding(.horizontal, 22)
             .padding(.top, 20)
+            .task {
+                calendarSync.refreshAuthorizationAndLoad(month: displayedMonth)
+            }
+            .onChange(of: displayedMonth) { _, newMonth in
+                calendarSync.loadEvents(for: newMonth)
+            }
 
             // Book Stack + Smooth Page-Flip Calendar
             ZStack {
@@ -643,7 +670,7 @@ struct FullCalendarSheet: View {
                 }
             }
         }
-        .padding(.leading, 22)
+        .padding(.leading, 30)
         .padding(.trailing, 16)
         .padding(.vertical, 16)
         .background(
@@ -659,30 +686,20 @@ struct FullCalendarSheet: View {
                     endPoint: .trailing
                 )
 
-                // Book Spine Crease & Binding Notches
-                HStack(spacing: 0) {
-                    LinearGradient(
-                        colors: [
-                            Color.black.opacity(0.07),
-                            Color.black.opacity(0.02),
-                            Color.clear
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: 14)
+                // Book Spine Crease
+                LinearGradient(
+                    colors: [
+                        Color.black.opacity(0.08),
+                        Color.black.opacity(0.02),
+                        Color.clear
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 22)
 
-                    Spacer()
-                }
-
-                VStack(spacing: 26) {
-                    ForEach(0..<5, id: \.self) { _ in
-                        Capsule()
-                            .fill(Color.black.opacity(0.12))
-                            .frame(width: 7, height: 3)
-                            .padding(.leading, 4)
-                    }
-                }
+                // Sketchbook Spiral Rings
+                SketchbookSpineRingsView()
 
                 // Top-Right Silk Bookmark Ribbon
                 VStack {
@@ -771,6 +788,21 @@ struct FullCalendarSheet: View {
                             .frame(width: 4, height: 4)
                     }
                 }
+
+                // Apple Calendar Event Dot (top-right corner of cell)
+                if let events = calendarSync.eventsByDay[dayStart], !events.isEmpty {
+                    VStack {
+                        HStack {
+                            Spacer()
+                            Circle()
+                                .fill(isSelected ? Color.white : Color.blue.opacity(0.85))
+                                .frame(width: 5, height: 5)
+                                .padding(.top, 5)
+                                .padding(.trailing, 5)
+                        }
+                        Spacer()
+                    }
+                }
             }
             .frame(maxWidth: .infinity)
             .frame(height: 44)
@@ -787,43 +819,85 @@ struct FullCalendarSheet: View {
         let fats = Int((summary?.totalFats ?? 0).rounded())
         let waterL = summary?.totalHydrationLiters ?? 0
         let mood = summary?.dayMoodEmoji ?? ""
+        let dayEvents = calendarSync.eventsByDay[calendar.startOfDay(for: date)] ?? []
+        let isSavedForDate = calendarSync.lastSavedDay.map { calendar.isDate($0, inSameDayAs: date) } ?? false
 
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(Self.fullDateFormatter.string(from: date))
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundColor(.primary)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(Self.fullDateFormatter.string(from: date))
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundColor(.primary)
 
-                    if !mood.isEmpty {
-                        Text(mood)
-                            .font(.system(size: 14))
+                        if !mood.isEmpty {
+                            Text(mood)
+                                .font(.system(size: 14))
+                        }
+                    }
+
+                    if calories > 0 {
+                        Text("P \(protein)g  •  C \(carbs)g  •  F \(fats)g  •  \(String(format: "%.1fL", waterL))")
+                            .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    } else {
+                        Text(waterL > 0 ? "Hydration: \(String(format: "%.1fL", waterL)) • No meals logged" : "No meals logged for this day")
+                            .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                            .foregroundColor(.secondary)
                     }
                 }
 
-                if calories > 0 {
-                    Text("P \(protein)g  •  C \(carbs)g  •  F \(fats)g  •  \(String(format: "%.1fL", waterL))")
-                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                } else {
-                    Text(waterL > 0 ? "Hydration: \(String(format: "%.1fL", waterL)) • No meals logged" : "No meals logged for this day")
-                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                Spacer()
+
+                if calories > 0 && calendarSync.isAuthorized {
+                    Button {
+                        if let summary {
+                            calendarSync.saveNutritionSummary(for: date, summary: summary)
+                        }
+                    } label: {
+                        Image(systemName: isSavedForDate ? "checkmark.circle.fill" : "calendar.badge.plus")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(isSavedForDate ? .green : .themePink)
+                            .frame(width: 32, height: 32)
+                            .background((isSavedForDate ? Color.green : Color.themePink).opacity(0.10))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(BounceButtonStyle())
+                }
+
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text("\(calories)")
+                        .font(.system(size: 20, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(calories > 0 ? .themePink : .secondary.opacity(0.5))
+                        .contentTransition(.numericText())
+                    Text("kcal")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
                         .foregroundColor(.secondary)
                 }
             }
 
-            Spacer()
-
-            VStack(alignment: .trailing, spacing: 1) {
-                Text("\(calories)")
-                    .font(.system(size: 20, weight: .heavy, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(calories > 0 ? .themePink : .secondary.opacity(0.5))
-                    .contentTransition(.numericText())
-                Text("kcal")
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .foregroundColor(.secondary)
+            if !dayEvents.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(dayEvents.prefix(3), id: \.eventIdentifier) { event in
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(Color(cgColor: event.calendar.cgColor))
+                                    .frame(width: 6, height: 6)
+                                Text(event.isAllDay ? event.title : "\(Self.eventTimeFormatter.string(from: event.startDate)) \(event.title)")
+                                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                    .foregroundColor(.primary.opacity(0.85))
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.themeBg.opacity(0.85))
+                            .clipShape(Capsule())
+                        }
+                    }
+                }
             }
         }
         .padding(.horizontal, 16)
@@ -902,6 +976,176 @@ struct FullCalendarSheet: View {
         formatter.dateFormat = "EEEE, MMM d"
         return formatter
     }()
+
+    private static let eventTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+}
+
+// MARK: - Sketchbook Spiral Rings
+
+private struct SketchbookSpineRingsView: View {
+    var body: some View {
+        VStack {
+            ForEach(0..<6, id: \.self) { index in
+                HStack(spacing: -6) {
+                    // Metallic Spiral Wire Loop
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color(hex: 0x9CA3AF),
+                                    Color.white,
+                                    Color(hex: 0xD1D5DB),
+                                    Color(hex: 0x6B7280)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .frame(width: 17, height: 6)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .stroke(Color.black.opacity(0.18), lineWidth: 0.5)
+                        )
+                        .shadow(color: Color.black.opacity(0.18), radius: 1.5, x: 0, y: 1.5)
+
+                    // Punched Paper Hole
+                    Circle()
+                        .fill(Color(hex: 0xD8D1C2))
+                        .frame(width: 10, height: 10)
+                        .overlay(
+                            Circle()
+                                .stroke(Color.black.opacity(0.22), lineWidth: 0.8)
+                        )
+                        .shadow(color: Color.white.opacity(0.8), radius: 0.5, x: 0, y: 0.5)
+                }
+                .padding(.leading, 1)
+
+                if index < 5 {
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(.vertical, 26)
+    }
+}
+
+// MARK: - Apple Calendar (EventKit) Integration
+
+@Observable
+@MainActor
+final class AppleCalendarSyncManager {
+    private let eventStore = EKEventStore()
+    var isAuthorized: Bool = false
+    var eventsByDay: [Date: [EKEvent]] = [:]
+    var lastSavedDay: Date?
+
+    private var hasCalendarPermission: Bool {
+        let status = EKEventStore.authorizationStatus(for: .event)
+        if #available(iOS 17.0, *) {
+            return status == .fullAccess
+        } else {
+            return status == .authorized
+        }
+    }
+
+    func refreshAuthorizationAndLoad(month: Date) {
+        isAuthorized = hasCalendarPermission
+        if isAuthorized {
+            loadEvents(for: month)
+        }
+    }
+
+    func connectAndLoad(month: Date) async {
+        HapticManager.shared.impact(style: .medium)
+        if hasCalendarPermission {
+            isAuthorized = true
+            loadEvents(for: month)
+            return
+        }
+
+        do {
+            let granted: Bool
+            if #available(iOS 17.0, *) {
+                granted = try await eventStore.requestFullAccessToEvents()
+            } else {
+                granted = try await withCheckedThrowingContinuation { continuation in
+                    eventStore.requestAccess(to: .event) { ok, error in
+                        if let error {
+                            continuation.resume(throwing: error)
+                        } else {
+                            continuation.resume(returning: ok)
+                        }
+                    }
+                }
+            }
+            isAuthorized = granted
+            if granted {
+                loadEvents(for: month)
+            }
+        } catch {
+            isAuthorized = false
+        }
+    }
+
+    func loadEvents(for monthDate: Date) {
+        guard hasCalendarPermission else { return }
+        let calendar = Calendar.current
+        guard let monthInterval = calendar.dateInterval(of: .month, for: monthDate) else { return }
+
+        let predicate = eventStore.predicateForEvents(
+            withStart: monthInterval.start,
+            end: monthInterval.end,
+            calendars: nil
+        )
+        let fetched = eventStore.events(matching: predicate)
+        var grouped: [Date: [EKEvent]] = [:]
+        for event in fetched {
+            let day = calendar.startOfDay(for: event.startDate)
+            grouped[day, default: []].append(event)
+        }
+        eventsByDay = grouped
+    }
+
+    func saveNutritionSummary(for date: Date, summary: DailySummary) {
+        guard hasCalendarPermission,
+              let defaultCalendar = eventStore.defaultCalendarForNewEvents else { return }
+
+        let calendar = Calendar.current
+        let dayStart = calendar.startOfDay(for: date)
+        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart
+
+        // Update existing FoodTracker journal event for this day if present, otherwise create a new one
+        let predicate = eventStore.predicateForEvents(withStart: dayStart, end: dayEnd, calendars: [defaultCalendar])
+        let existing = eventStore.events(matching: predicate).first {
+            $0.title?.hasPrefix("🥗 FoodTracker:") == true
+        }
+
+        let event = existing ?? EKEvent(eventStore: eventStore)
+        let protein = Int(summary.totalProtein.rounded())
+        let carbs = Int(summary.totalCarbs.rounded())
+        let fats = Int(summary.totalFats.rounded())
+        let water = String(format: "%.1fL", summary.totalHydrationLiters)
+
+        event.calendar = defaultCalendar
+        event.isAllDay = true
+        event.startDate = dayStart
+        event.endDate = dayStart
+        event.title = "🥗 FoodTracker: \(summary.totalCalories) kcal"
+        event.notes = "Calories: \(summary.totalCalories) kcal\nProtein: \(protein)g • Carbs: \(carbs)g • Fats: \(fats)g\nHydration: \(water)"
+
+        do {
+            try eventStore.save(event, span: .thisEvent)
+            HapticManager.shared.notification(type: .success)
+            lastSavedDay = dayStart
+            loadEvents(for: dayStart)
+        } catch {
+            HapticManager.shared.notification(type: .error)
+        }
+    }
 }
 
 private struct BookmarkRibbonShape: Shape {
