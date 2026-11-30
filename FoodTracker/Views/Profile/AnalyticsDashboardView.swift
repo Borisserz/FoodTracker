@@ -95,13 +95,13 @@ enum AnalyticsMicro: String, CaseIterable, Identifiable {
 
     @MainActor var color: Color {
         switch self {
-        case .omega3: return .purple
-        case .potassium: return .pink
+        case .omega3: return EditorialPalette.oceanSlate
+        case .potassium: return .themePink
         case .magnesium: return .themeOrange
         case .calcium: return .orange
         case .iron: return .red
         case .vitaminC: return .themeYellow
-        case .vitaminD: return .green
+        case .vitaminD: return EditorialPalette.emerald
         }
     }
 }
@@ -139,21 +139,11 @@ struct AnalyticsTabView: View {
                 if let user = users.first {
                     ScrollViewReader { scrollProxy in
                     ScrollView(showsIndicators: false) {
-                        VStack(spacing: 24) {
-
-                            HStack {
-                                Text("Analytics")
-                                    .font(.system(size: 38, weight: .heavy, design: .rounded))
-                                Spacer()
-                                Image(systemName: "chart.bar.xaxis")
-                                    .font(.title2.bold())
-                                    .foregroundStyle(LinearGradient(colors: [.themePink, .themeOrange], startPoint: .top, endPoint: .bottom))
-                            }
-                            .padding(.horizontal, 24)
-                            .padding(.top, 10)
+                        VStack(spacing: 22) {
 
                             GlobalPeriodPicker(selection: $globalPeriod)
                                 .padding(.horizontal, 20)
+                                .padding(.top, 8)
                                 .onChange(of: globalPeriod) { _, newValue in
                                     viewModel?.loadData(for: newValue)
                                 }
@@ -222,7 +212,14 @@ struct AnalyticsTabView: View {
                     EmptyStateView(imageName: "chart.bar.xaxis", title: "No Data", description: "User data not found.")
                 }
             }
-            .navigationBarHidden(true)
+            .navigationTitle("Analytics")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Image(systemName: "chart.bar.xaxis")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(LinearGradient(colors: [.themePink, .themeOrange], startPoint: .top, endPoint: .bottom))
+                }
+            }
         }
     }
 
@@ -360,7 +357,7 @@ struct AIWeeklyInsightCard: View {
                 return (
                     String(localized: "Hydration Alert"),
                     String(localized: "You've logged \(loggedText) of water today. Drink a glass now to boost metabolism and energy!"),
-                    .cyan
+                    .drinkWater
                 )
             } else if let lowest = lowestMicro, lowestPct < 0.6 {
                 let hint = getHint(for: lowest)
@@ -417,7 +414,7 @@ struct AIWeeklyInsightCard: View {
                 return (
                     String(localized: "Hydration Trend"),
                     String(localized: "Your average hydration (\(avgText)) is below the \(targetText) target. Focus on drinking more fluids."),
-                    .cyan
+                    .drinkWater
                 )
             } else if let lowest = lowestMicro, lowestPct < 0.7 {
                 let hint = getHint(for: lowest)
@@ -742,13 +739,14 @@ struct AIHydrationAnalyticsCard: View {
             HStack {
                 HStack(spacing: 8) {
                     ZStack {
-                        Circle().fill(Color.cyan.opacity(0.15)).frame(width: 36, height: 36)
-                        Image(systemName: "drop.fill").foregroundColor(.cyan).font(.system(size: 16, weight: .bold))
+                        Circle().fill(Color.drinkWater.opacity(0.15)).frame(width: 36, height: 36)
+                        Image(systemName: "drop.fill").foregroundColor(.drinkWater).font(.system(size: 16, weight: .bold))
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("AI HYDRATION COACH")
-                            .font(.system(size: 11, weight: .black, design: .monospaced))
-                            .foregroundStyle(Color.cyan)
+                        Text("HYDRATION COACH")
+                            .font(.system(size: 11, weight: .black, design: .rounded))
+                            .tracking(0.8)
+                            .foregroundStyle(Color.drinkWater)
                         Text("Water & Metabolism")
                             .font(.system(size: 17, weight: .bold, design: .rounded))
                             .foregroundStyle(Color.primary)
@@ -760,15 +758,15 @@ struct AIHydrationAnalyticsCard: View {
                     if isGoalReached {
                         Image(systemName: "checkmark.seal.fill")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color.green)
+                            .foregroundStyle(EditorialPalette.emerald)
                     }
                     Text("\(Int(progress * 100))%")
                         .font(.system(size: 14, weight: .black, design: .rounded))
-                        .foregroundStyle(isGoalReached ? Color.green : Color.cyan)
+                        .foregroundStyle(isGoalReached ? EditorialPalette.emerald : Color.drinkWater)
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(isGoalReached ? Color.green.opacity(0.12) : Color.cyan.opacity(0.12))
+                .background(isGoalReached ? EditorialPalette.emerald.opacity(0.12) : Color.drinkWater.opacity(0.12))
                 .clipShape(Capsule())
             }
             
@@ -800,7 +798,7 @@ struct AIHydrationAnalyticsCard: View {
                                 .contentTransition(.numericText(value: liters))
                             Text(useMetricSystem ? "L" : "fl oz")
                                 .font(.system(size: 17, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color.cyan)
+                                .foregroundStyle(Color.drinkWater)
                         }
                         Text("of \(NutritionMath.formattedHydration(liters: goal, useMetric: useMetricSystem)) goal")
                             .font(.system(size: 12, weight: .medium, design: .rounded))
@@ -845,18 +843,18 @@ struct AIHydrationAnalyticsCard: View {
                     HStack(spacing: 8) {
                         Image(systemName: "drop.fill")
                             .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(Color.cyan)
+                            .foregroundStyle(Color.drinkWater)
                         Text(useMetricSystem ? "+250 ml" : "+8 fl oz")
                             .font(.system(size: 15, weight: .bold, design: .rounded))
                             .foregroundStyle(Color.primary)
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
-                    .background(Color.cyan.opacity(0.12))
+                    .background(Color.drinkWater.opacity(0.12))
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(Color.cyan.opacity(0.3), lineWidth: 1.2)
+                            .strokeBorder(Color.drinkWater.opacity(0.28), lineWidth: 1.0)
                     )
                 }
                 .buttonStyle(BounceButtonStyle())
@@ -867,18 +865,18 @@ struct AIHydrationAnalyticsCard: View {
                     HStack(spacing: 8) {
                         Image(systemName: "waterbottle.fill")
                             .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(Color.blue)
+                            .foregroundStyle(EditorialPalette.oceanSlate)
                         Text(useMetricSystem ? "+500 ml" : "+17 fl oz")
                             .font(.system(size: 15, weight: .bold, design: .rounded))
                             .foregroundStyle(Color.primary)
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
-                    .background(Color.blue.opacity(0.12))
+                    .background(EditorialPalette.oceanSlate.opacity(0.12))
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(Color.blue.opacity(0.3), lineWidth: 1.2)
+                            .strokeBorder(EditorialPalette.oceanSlate.opacity(0.28), lineWidth: 1.0)
                     )
                 }
                 .buttonStyle(BounceButtonStyle())
@@ -909,7 +907,7 @@ struct AIHydrationAnalyticsCard: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(isGoalReached ? Color.green.opacity(0.35) : Color.cyan.opacity(0.2), lineWidth: 1.2)
+                .strokeBorder(isGoalReached ? EditorialPalette.emerald.opacity(0.35) : Color.drinkWater.opacity(0.18), lineWidth: 1.0)
         )
         .shadow(color: Color.black.opacity(0.04), radius: 15, y: 6)
     }
@@ -1039,8 +1037,8 @@ private struct AnalyticsFlaskGlassContainer: View {
                         .fill(
                             LinearGradient(
                                 colors: [
-                                    Color.cyan.opacity(0.04),
-                                    Color.blue.opacity(0.08)
+                                    Color.drinkWater.opacity(0.05),
+                                    EditorialPalette.oceanSlate.opacity(0.10)
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
@@ -1056,15 +1054,15 @@ private struct AnalyticsFlaskGlassContainer: View {
                     .fill(
                         LinearGradient(
                             colors: [
-                                Color(red: 0.0, green: 0.55, blue: 0.90).opacity(0.55),
-                                Color(red: 0.0, green: 0.35, blue: 0.75).opacity(0.75)
+                                Color(hex: 0x2F7EBF).opacity(0.55),
+                                Color(hex: 0x1D5C96).opacity(0.75)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     )
                     
-                    // Vibrant Turquoise Wave Layer
+                    // Calm Atlantic Water Wave Layer
                     AnalyticsFlaskWaveShape(
                         phase: time * 2.2,
                         amplitude: 7.0,
@@ -1073,9 +1071,9 @@ private struct AnalyticsFlaskGlassContainer: View {
                     .fill(
                         LinearGradient(
                             colors: [
-                                Color(red: 0.0, green: 0.85, blue: 0.98).opacity(0.90),
-                                Color(red: 0.0, green: 0.65, blue: 0.92).opacity(0.95),
-                                Color(red: 0.0, green: 0.45, blue: 0.82)
+                                Color.drinkWater.opacity(0.90),
+                                Color(hex: 0x3588CC).opacity(0.95),
+                                Color(hex: 0x2367A8)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -1124,7 +1122,7 @@ private struct AnalyticsFlaskGlassContainer: View {
                             LinearGradient(
                                 colors: [
                                     Color.white.opacity(0.6),
-                                    Color.cyan.opacity(0.3),
+                                    Color.drinkWater.opacity(0.28),
                                     Color.white.opacity(0.2)
                                 ],
                                 startPoint: .topLeading,
@@ -1480,13 +1478,13 @@ struct TrendsWaterChart: View {
             HStack {
                 Text("Fluid Intake Trend").font(.title3.bold())
                 Spacer()
-                Image(systemName: "drop.fill").foregroundColor(.cyan).font(.title2)
+                Image(systemName: "drop.fill").foregroundColor(.drinkWater).font(.title2)
             }
 
             Chart {
                 RuleMark(y: .value("Goal", goalVolume))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-                    .foregroundStyle(Color.cyan.opacity(0.7))
+                    .foregroundStyle(Color.drinkWater.opacity(0.7))
                     .annotation(position: .top, alignment: .leading) {
                         Text(
                             useMetricSystem
@@ -1494,7 +1492,7 @@ struct TrendsWaterChart: View {
                             : String(format: String(localized: "GOAL (%.0f fl oz)"), goalVolume)
                         )
                         .font(.system(size: 9, weight: .black, design: .rounded))
-                        .foregroundColor(.cyan)
+                        .foregroundColor(.drinkWater)
                     }
 
                 ForEach(chartData, id: \.date) { point in
@@ -1505,7 +1503,7 @@ struct TrendsWaterChart: View {
                     )
                     .foregroundStyle(
                         LinearGradient(
-                            colors: [.cyan, Color.cyan.opacity(0.7)],
+                            colors: [.drinkWater, EditorialPalette.oceanSlate.opacity(0.75)],
                             startPoint: .top,
                             endPoint: .bottom
                         )

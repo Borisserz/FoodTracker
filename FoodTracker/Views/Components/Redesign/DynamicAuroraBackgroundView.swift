@@ -25,8 +25,8 @@ struct DynamicAuroraBackgroundView: View {
         TonalPalette(primary: Color(hex: 0x8A4E1F), secondary: Color(hex: 0xAD6B32)),
         // 3: Midnight Cobalt
         TonalPalette(primary: Color(hex: 0x27407A), secondary: Color(hex: 0x3A5A9E)),
-        // 4: Muted Plum
-        TonalPalette(primary: Color(hex: 0x5C2F66), secondary: Color(hex: 0x7B4687)),
+        // 4: Calm Sage-Slate
+        TonalPalette(primary: Color(hex: 0x265854), secondary: Color(hex: 0x3A7772)),
         // 5: Deep Rosewood
         TonalPalette(primary: Color(hex: 0x7A2E3B), secondary: Color(hex: 0x994352))
     ]
@@ -99,9 +99,8 @@ struct DynamicAuroraBackgroundView: View {
                 paletteIndex = (paletteIndex + 1) % Self.palettes.count
             }
         }
-        .onChange(of: paletteTrigger) { _, newValue in
-            guard pinnedPaletteIndex == nil else { return }
-            guard tabTag == nil || newValue == tabTag else { return }
+        .onChange(of: paletteTrigger) { _, _ in
+            guard pinnedPaletteIndex == nil, tabTag == nil else { return }
             let nextIndex = (paletteIndex + 1) % Self.palettes.count
             if reduceMotion {
                 paletteIndex = nextIndex

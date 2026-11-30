@@ -16,8 +16,6 @@ struct BentoMealCardView: View {
     let onQuickAdd: () -> Void
 
     @AppStorage("useMetricSystem") private var useMetricSystem = true
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isFloating = false
 
     private var coverImageName: String {
         switch DailySummary.canonicalMealSlot(title) {
@@ -57,7 +55,7 @@ struct BentoMealCardView: View {
             }
         }
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: isLogged ? 180 : 150, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: isLogged ? 172 : 132, alignment: .top)
         .background { coverBackground }
         .clipped()
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -66,12 +64,6 @@ struct BentoMealCardView: View {
                 .strokeBorder(isLogged ? slotMeta.accent.opacity(0.35) : Color.white.opacity(0.22), lineWidth: 1.2)
         )
         .shadow(color: Color.black.opacity(0.12), radius: 10, y: 4)
-        .onAppear {
-            guard !reduceMotion, !isFloating else { return }
-            withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
-                isFloating = true
-            }
-        }
     }
 
     private var coverBackground: some View {
@@ -198,8 +190,7 @@ struct BentoMealCardView: View {
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 1.2))
         }
         .buttonStyle(BentoBouncyButtonStyle())
-        .offset(y: reduceMotion ? 0 : (isFloating ? -2 : 2))
-        .padding(.vertical, isLogged ? 4 : 12)
+        .padding(.vertical, isLogged ? 4 : 6)
         .accessibilityLabel(String(localized: "Add food"))
         .accessibilityIdentifier("meal_card_quick_add_\(quickAddSlot)")
     }

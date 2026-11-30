@@ -63,12 +63,12 @@ struct MoreTabView: View {
     }
 
     private var moodAccentColor: Color {
-        guard let viewModel = viewModel else { return Color(red: 0.65, green: 0.55, blue: 0.98) }
+        guard let viewModel = viewModel else { return EditorialPalette.oceanSlate }
         switch viewModel.verdictMood.lowercased() {
-        case "perfect": return Color(red: 0.10, green: 0.72, blue: 0.50)
+        case "perfect": return EditorialPalette.emerald
         case "danger": return Color(red: 0.95, green: 0.35, blue: 0.35)
-        case "warning": return Color(red: 0.98, green: 0.75, blue: 0.20)
-        default: return Color(red: 0.65, green: 0.55, blue: 0.98)
+        case "warning": return EditorialPalette.warmAmber
+        default: return EditorialPalette.oceanSlate
         }
     }
 
@@ -121,14 +121,14 @@ struct MoreTabView: View {
             text: String(localized: "Finish eating at least 3 hours before sleep. This lowers insulin levels and improves deep sleep recovery phases."),
             icon: "moon.stars.fill",
             category: String(localized: "SLEEP"),
-            accentColor: Color(red: 0.55, green: 0.50, blue: 0.95)
+            accentColor: EditorialPalette.oceanSlate
         ),
         CoachTipItem(
             title: String(localized: "Hydration Window"),
             text: String(localized: "Drink 500ml of water immediately upon waking to kickstart daily energy and offset overnight dehydration."),
             icon: "drop.fill",
             category: String(localized: "HYDRATION"),
-            accentColor: .cyan
+            accentColor: .drinkWater
         ),
         CoachTipItem(
             title: String(localized: "Sodium Balance"),
@@ -147,14 +147,11 @@ struct MoreTabView: View {
                     .allowsHitTesting(false)
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 22) {
-                        // 1. Header Greeting
-                        headerSection
-                            .padding(.top, 4)
-
-                        // 2. Editorial Photo Hero Consultation Card
+                    VStack(spacing: 20) {
+                        // 1. Editorial Photo Hero Consultation Card
                         aiCoachHeroCard
                             .padding(.horizontal)
+                            .padding(.top, 8)
 
                         // 3. Clean 1-Tap Question Pills
                         quickPromptsCarousel
@@ -205,7 +202,6 @@ struct MoreTabView: View {
                 }
             }
             .navigationTitle("AI Coach")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink(destination: ProfileWrapperView()) {
@@ -253,7 +249,7 @@ struct MoreTabView: View {
         }
         .sheet(isPresented: Binding(get: { viewModel?.hydrationAdvice != nil }, set: { if !$0 { viewModel?.hydrationAdvice = nil } })) {
             if let advice = viewModel?.hydrationAdvice {
-                HydrationFixResultSheet(advice: advice, color: .cyan) {
+                HydrationFixResultSheet(advice: advice, color: .drinkWater) {
                     logQuickWaterGlass()
                 }
                 .presentationDetents([.medium, .large])
@@ -297,33 +293,6 @@ struct MoreTabView: View {
                     pendingConsentedAction = nil
                 }
             )
-        }
-    }
-
-    // MARK: - Header
-    private var headerSection: some View {
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(greetingText)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.secondary)
-                Text(user?.name ?? String(localized: "Friend"))
-                    .font(.system(size: 26, weight: .black, design: .rounded))
-                    .foregroundStyle(.primary)
-            }
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal)
-    }
-
-    private var greetingText: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        switch hour {
-        case 5..<12:  return String(localized: "Good morning,")
-        case 12..<17: return String(localized: "Good afternoon,")
-        case 17..<22: return String(localized: "Good evening,")
-        default:      return String(localized: "Good night,")
         }
     }
 
@@ -514,7 +483,7 @@ struct MoreTabView: View {
                         ? String(localized: "Analyzing...")
                         : String(localized: "\(NutritionMath.formattedHydration(liters: todaySummary.totalPureWaterLiters, useMetric: useMetricSystem)) today"),
                     icon: "drop.fill",
-                    accentColor: .cyan,
+                    accentColor: .drinkWater,
                     imageName: "coach_card_hydration",
                     isLoading: viewModel?.isFixingHydration ?? false
                 ) {
@@ -528,7 +497,7 @@ struct MoreTabView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "drop.fill")
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(.cyan)
+                        .foregroundColor(.drinkWater)
                     Text(NutritionMath.formattedHydration(liters: todaySummary.totalPureWaterLiters, useMetric: useMetricSystem))
                         .font(.system(size: 13, weight: .heavy, design: .monospaced))
                         .foregroundColor(.primary)
@@ -549,10 +518,10 @@ struct MoreTabView: View {
                         Text(useMetricSystem ? "+\(glassMl) ml" : "+8 fl oz")
                             .font(.system(size: 12, weight: .bold, design: .rounded))
                     }
-                    .foregroundColor(.cyan)
+                    .foregroundColor(.drinkWater)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(Color.cyan.opacity(0.14))
+                    .background(Color.drinkWater.opacity(0.14))
                     .clipShape(Capsule())
                 }
                 .buttonStyle(HUDSpringScaleButtonStyle(reduceMotion: reduceMotion))

@@ -92,7 +92,7 @@ struct FoodsDashboardView: View {
                             title: "Fasting",
                             subtitle: fastingManager.isFasting ? "\(fastingManager.currentPhase.name) • \(fastingManager.elapsedTimeString)" : String(localized: "16:8, OMAD"),
                             tag: fastingManager.isFasting ? "ACTIVE" : "TIMER",
-                            tagColor: fastingManager.isFasting ? fastingManager.currentPhase.color : Color(red: 0.65, green: 0.45, blue: 0.92),
+                            tagColor: fastingManager.isFasting ? fastingManager.currentPhase.color : EditorialPalette.warmAmber,
                             iconName: fastingManager.isFasting ? fastingManager.currentPhase.icon : "flame.fill",
                             imageName: "foods_cover_fasting",
                             action: { path.append(FoodsRoute.fasting) }
@@ -497,7 +497,7 @@ struct AcademyGridCard: View {
                 // Top Visual Gradient & Icon
                 ZStack(alignment: .topLeading) {
                     LinearGradient(
-                        colors: [Color.blue.opacity(0.8), Color.purple.opacity(0.8)],
+                        colors: [EditorialPalette.oceanSlate, Color.drinkWater],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )

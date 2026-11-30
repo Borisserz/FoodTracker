@@ -495,7 +495,7 @@ struct SettingsView: View {
                             NavigationLink(destination: AIPhotoPrivacySettingsView()) {
                                 SettingsRowView(
                                     icon: "hand.raised.fill",
-                                    iconColor: .indigo,
+                                    iconColor: EditorialPalette.oceanSlate,
                                     title: "AI Data & Photo Privacy",
                                     value: consentManager.hasConsented ? String(localized: "Enabled") : String(localized: "Off")
                                 )
@@ -527,7 +527,7 @@ struct SettingsView: View {
                                 appState.selectedTab = 0
                                 appState.requestSpotlightTourRestart()
                             }) {
-                                SettingsRowView(icon: "sparkles", iconColor: .cyan, title: "Interactive Feature Tour")
+                                SettingsRowView(icon: "sparkles", iconColor: EditorialPalette.emerald, title: "Interactive Feature Tour")
                             }
                             Divider().padding(.leading, 56)
 

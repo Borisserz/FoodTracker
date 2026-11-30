@@ -60,8 +60,8 @@ struct MetabolicTDEEGaugeView: View {
         
         @MainActor var color: Color {
             switch self {
-            case .cut: return Color.cyan
-            case .leanBulk: return Color.green
+            case .cut: return EditorialPalette.oceanSlate
+            case .leanBulk: return EditorialPalette.emerald
             case .longevity: return Color.themePink
             }
         }

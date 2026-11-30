@@ -41,17 +41,18 @@ struct HydrationFlaskCardView: View {
                 HStack(spacing: 8) {
                     ZStack {
                         Circle()
-                            .fill(Color.cyan.opacity(0.15))
+                            .fill(Color.drinkWater.opacity(0.15))
                             .frame(width: 36, height: 36)
                         Image(systemName: "drop.fill")
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(Color.cyan)
+                            .foregroundStyle(Color.drinkWater)
                     }
                     
                     VStack(alignment: .leading, spacing: 2) {
                         Text("HYDRATION")
-                            .font(.system(size: 11, weight: .black, design: .monospaced))
-                            .foregroundStyle(Color.cyan)
+                            .font(.system(size: 11, weight: .black, design: .rounded))
+                            .tracking(0.8)
+                            .foregroundStyle(Color.drinkWater)
                         Text("Water Balance")
                             .font(.system(size: 17, weight: .bold, design: .rounded))
                             .foregroundStyle(Color.primary)
@@ -65,15 +66,15 @@ struct HydrationFlaskCardView: View {
                     if isGoalReached {
                         Image(systemName: "checkmark.seal.fill")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color.green)
+                            .foregroundStyle(EditorialPalette.emerald)
                     }
                     Text("\(Int(progress * 100))%")
                         .font(.system(size: 14, weight: .black, design: .rounded))
-                        .foregroundStyle(isGoalReached ? Color.green : Color.cyan)
+                        .foregroundStyle(isGoalReached ? EditorialPalette.emerald : Color.drinkWater)
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(isGoalReached ? Color.green.opacity(0.12) : Color.cyan.opacity(0.12))
+                .background(isGoalReached ? EditorialPalette.emerald.opacity(0.12) : Color.drinkWater.opacity(0.12))
                 .clipShape(Capsule())
             }
             
@@ -111,7 +112,7 @@ struct HydrationFlaskCardView: View {
                             
                             Text(NutritionMath.fluidShortUnit(useMetric: useMetricSystem))
                                 .font(.system(size: 18, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color.cyan)
+                                .foregroundStyle(Color.drinkWater)
                         }
                         
                         Text("of \(NutritionMath.formattedHydration(liters: dailyGoalLiters, useMetric: useMetricSystem)) goal")
@@ -130,7 +131,7 @@ struct HydrationFlaskCardView: View {
                 FlaskActionButton(
                     icon: "drop.fill",
                     title: useMetricSystem ? "+250 ml" : "+8 fl oz",
-                    color: Color.cyan
+                    color: Color.drinkWater
                 ) {
                     addWater(ml: WorkoutSyncManager.standardWaterGlassMl(useMetric: useMetricSystem))
                 }
@@ -140,7 +141,7 @@ struct HydrationFlaskCardView: View {
                 FlaskActionButton(
                     icon: "waterbottle.fill",
                     title: useMetricSystem ? "+500 ml" : "+17 fl oz",
-                    color: Color.blue
+                    color: EditorialPalette.oceanSlate
                 ) {
                     addWater(ml: 500)
                 }
@@ -173,7 +174,7 @@ struct HydrationFlaskCardView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(isGoalReached ? Color.green.opacity(0.35) : Color.cyan.opacity(0.2), lineWidth: 1.2)
+                .strokeBorder(isGoalReached ? EditorialPalette.emerald.opacity(0.35) : Color.drinkWater.opacity(0.18), lineWidth: 1.0)
         )
         .shadow(color: Color.black.opacity(0.04), radius: 15, y: 6)
     }
@@ -285,8 +286,8 @@ private struct FlaskGlassContainer: View {
                         .fill(
                             LinearGradient(
                                 colors: [
-                                    Color.cyan.opacity(0.04),
-                                    Color.blue.opacity(0.08)
+                                    Color.drinkWater.opacity(0.05),
+                                    EditorialPalette.oceanSlate.opacity(0.10)
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
@@ -302,15 +303,15 @@ private struct FlaskGlassContainer: View {
                     .fill(
                         LinearGradient(
                             colors: [
-                                Color(red: 0.0, green: 0.55, blue: 0.90).opacity(0.55),
-                                Color(red: 0.0, green: 0.35, blue: 0.75).opacity(0.75)
+                                Color(hex: 0x2F7EBF).opacity(0.55),
+                                Color(hex: 0x1D5C96).opacity(0.75)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     )
                     
-                    // Front Bright Turquoise Wave Layer
+                    // Front Calm Atlantic Water Layer
                     FlaskWaveShape(
                         phase: time * 2.2,
                         amplitude: 8.0,
@@ -319,9 +320,9 @@ private struct FlaskGlassContainer: View {
                     .fill(
                         LinearGradient(
                             colors: [
-                                Color(red: 0.0, green: 0.85, blue: 0.98).opacity(0.90),
-                                Color(red: 0.0, green: 0.65, blue: 0.92).opacity(0.95),
-                                Color(red: 0.0, green: 0.45, blue: 0.82)
+                                Color.drinkWater.opacity(0.90),
+                                Color(hex: 0x3588CC).opacity(0.95),
+                                Color(hex: 0x2367A8)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -371,7 +372,7 @@ private struct FlaskGlassContainer: View {
                             LinearGradient(
                                 colors: [
                                     Color.white.opacity(0.6),
-                                    Color.cyan.opacity(0.3),
+                                    Color.drinkWater.opacity(0.28),
                                     Color.white.opacity(0.2)
                                 ],
                                 startPoint: .topLeading,

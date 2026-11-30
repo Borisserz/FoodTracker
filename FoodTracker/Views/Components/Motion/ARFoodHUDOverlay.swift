@@ -28,32 +28,32 @@ public struct ARFoodHUDOverlay: View {
                 ViewfinderBracketsShape(boxSize: boxSize)
                     .stroke(
                         LinearGradient(
-                            colors: [Color.cyan, Color(red: 0.18, green: 0.86, blue: 0.38)],
+                            colors: [EditorialPalette.oat, EditorialPalette.emerald],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
-                        lineWidth: 3.0
+                        lineWidth: 2.8
                     )
                     .frame(width: boxSize, height: boxSize)
                     .position(center)
-                    .shadow(color: Color.cyan.opacity(0.6), radius: 8)
+                    .shadow(color: EditorialPalette.emerald.opacity(0.45), radius: 8)
                 
                 // MARK: 2. Rotating Radar Reticle in Center
                 ZStack {
                     Circle()
-                        .strokeBorder(Color.cyan.opacity(0.25), style: StrokeStyle(lineWidth: 1.5, dash: [4, 6]))
+                        .strokeBorder(EditorialPalette.oat.opacity(0.28), style: StrokeStyle(lineWidth: 1.4, dash: [4, 6]))
                         .frame(width: boxSize * 0.65, height: boxSize * 0.65)
                         .rotationEffect(.degrees(reticleRotation))
                     
                     Circle()
-                        .strokeBorder(Color.green.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [8, 12]))
+                        .strokeBorder(EditorialPalette.emerald.opacity(0.40), style: StrokeStyle(lineWidth: 1.4, dash: [8, 12]))
                         .frame(width: boxSize * 0.45, height: boxSize * 0.45)
                         .rotationEffect(.degrees(-reticleRotation * 1.5))
                     
                     // Crosshair tick marks
                     Image(systemName: "plus")
                         .font(.system(size: 16, weight: .light))
-                        .foregroundStyle(Color.cyan.opacity(0.7))
+                        .foregroundStyle(EditorialPalette.oat.opacity(0.75))
                 }
                 .position(center)
                 
@@ -63,17 +63,17 @@ public struct ARFoodHUDOverlay: View {
                         LinearGradient(
                             colors: [
                                 Color.clear,
-                                Color.cyan.opacity(0.85),
-                                Color(red: 0.18, green: 0.86, blue: 0.38),
-                                Color.cyan.opacity(0.85),
+                                EditorialPalette.emerald.opacity(0.80),
+                                EditorialPalette.oat,
+                                EditorialPalette.emerald.opacity(0.80),
                                 Color.clear
                             ],
                             startPoint: .leading,
                             endPoint: .trailing
                         )
                     )
-                    .frame(width: boxSize - 16, height: 2.5)
-                    .shadow(color: Color.cyan, radius: 6)
+                    .frame(width: boxSize - 16, height: 2.2)
+                    .shadow(color: EditorialPalette.emerald.opacity(0.75), radius: 6)
                     .position(x: center.x, y: center.y + scanLineOffset)
                 
                 // MARK: 4. Top Telemetry Header

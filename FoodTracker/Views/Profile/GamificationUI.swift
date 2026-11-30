@@ -35,9 +35,9 @@ struct NutritionLevelProgressBar: View {
                         .fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.05)) 
                         .frame(height: 12)
                     Capsule()
-                        .fill(LinearGradient(colors: [.themeOrange, .themePink, .purple], startPoint: .leading, endPoint: .trailing))
+                        .fill(LinearGradient(colors: [.themeOrange, .themePink], startPoint: .leading, endPoint: .trailing))
                         .frame(width: geo.size.width * progress, height: 12)
-                        .shadow(color: .themePink.opacity(0.5), radius: 8, x: 0, y: 0)
+                        .shadow(color: .themePink.opacity(0.35), radius: 6, x: 0, y: 0)
                 }
             }
             .frame(height: 12)

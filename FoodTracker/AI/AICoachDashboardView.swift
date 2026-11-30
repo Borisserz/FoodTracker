@@ -127,7 +127,7 @@ struct AICoachDashboardView: View {
                                     AIFixCard(
                                         title: "Hydration",
                                         icon: "drop.fill",
-                                        color: .cyan,
+                                        color: .drinkWater,
                                         isLoading: viewModel.isFixingHydration,
                                         action: {
                                             performWithAIConsent { viewModel.analyzeHydration(currentSummary: currentSummary) }
@@ -167,7 +167,7 @@ struct AICoachDashboardView: View {
             }
             .sheet(isPresented: Binding(get: { viewModel?.hydrationAdvice != nil }, set: { if !$0 { viewModel?.hydrationAdvice = nil } })) {
                 if let advice = viewModel?.hydrationAdvice {
-                    HydrationFixResultSheet(advice: advice, color: .cyan) {
+                    HydrationFixResultSheet(advice: advice, color: .drinkWater) {
                         logQuickWaterGlass()
                     }
                     .presentationDetents([.medium, .large])
@@ -268,14 +268,14 @@ struct AICoachDashboardView: View {
             text: String(localized: "Finish eating at least 3 hours before sleep. This lowers insulin levels and improves deep sleep recovery phases."),
             icon: "moon.stars.fill",
             category: String(localized: "🌙 SLEEP & DIGESTION"),
-            gradientColors: [.purple, .indigo]
+            gradientColors: [EditorialPalette.oceanSlate, EditorialPalette.forest]
         ),
         BioHackingTip(
             title: String(localized: "Hydration Window"),
             text: String(localized: "Drink 500ml of water immediately upon waking to kickstart metabolism and offset overnight dehydration."),
             icon: "drop.fill",
             category: String(localized: "💧 CELLULAR HYDRATION"),
-            gradientColors: [.cyan, .blue]
+            gradientColors: [.drinkWater, EditorialPalette.oceanSlate]
         ),
         BioHackingTip(
             title: String(localized: "Sodium Balance"),

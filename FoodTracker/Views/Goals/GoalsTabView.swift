@@ -12,7 +12,6 @@ struct GoalsTabView: View {
     
     @State private var showAddWeightSheet = false
     @State private var goalSheetUser: User? = nil
-    @State private var bgPhase = 0.0
     @AppStorage("useMetricSystem") private var useMetricSystem = true
     
     var user: User? { users.first }
@@ -71,37 +70,16 @@ struct GoalsTabView: View {
     
     private var goalColors: [Color] {
         switch goalType.lowercased() {
-        case "lose": return [.themePink, .purple]
-        case "gain": return [.cyan, .blue]
-        default: return [.green, .mint]
+        case "lose": return [.themePink, .themeOrange]
+        case "gain": return [EditorialPalette.oceanSlate, EditorialPalette.emerald]
+        default: return [EditorialPalette.emerald, EditorialPalette.forest]
         }
     }
     
     var body: some View {
         ZStack {
-            Color.themeBg.ignoresSafeArea()
-                
-                // Animated background glow blobs
-                ZStack {
-                    Circle()
-                        .fill(goalColors[0].opacity(0.12))
-                        .frame(width: 320, height: 320)
-                        .blur(radius: 80)
-                        .offset(x: bgPhase == 0 ? -100 : -50, y: bgPhase == 0 ? -180 : -100)
-                    
-                    Circle()
-                        .fill(goalColors[1].opacity(0.12))
-                        .frame(width: 350, height: 350)
-                        .blur(radius: 85)
-                        .offset(x: bgPhase == 0 ? 120 : 60, y: bgPhase == 0 ? 200 : 120)
-                }
-                .ignoresSafeArea()
-                .onAppear {
-                    guard !reduceMotion else { return }
-                    withAnimation(.easeInOut(duration: 8).repeatForever(autoreverses: true)) {
-                        bgPhase = 1.0
-                    }
-                }
+            DynamicAuroraBackgroundView(pinnedPaletteIndex: 0)
+                .allowsHitTesting(false)
                 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 24) {

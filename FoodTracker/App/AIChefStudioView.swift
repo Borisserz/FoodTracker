@@ -269,7 +269,7 @@ struct AIChefStudioView: View {
                                         .foregroundColor(.white)
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 4)
-                                        .background(Color(red: 0.42, green: 0.38, blue: 0.85).opacity(0.88))
+                                        .background(EditorialPalette.oceanSlate.opacity(0.90))
                                         .clipShape(Capsule())
 
                                         Spacer()
