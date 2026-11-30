@@ -1003,46 +1003,49 @@ private struct SketchbookSpineRingsView: View {
 private struct SketchbookTwinRingCell: View {
     var body: some View {
         ZStack(alignment: .leading) {
-            // Punched Paper Hole inside page edge (at x = 16..27)
-            Circle()
+            // Punched Rounded-Square Paper Slot (x = 18.5...27.5, y = 3.5...18.5)
+            // Sized cleanly taller than the twin wires so both wires enter squarely inside the slot.
+            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
                 .fill(
-                    RadialGradient(
+                    LinearGradient(
                         colors: [
-                            Color(hex: 0x7A7368),
-                            Color(hex: 0xB8B0A1),
-                            Color(hex: 0xDDD6C8)
+                            Color(hex: 0x524B42),
+                            Color(hex: 0x8F8678),
+                            Color(hex: 0xC6BEB0)
                         ],
-                        center: .topLeading,
-                        startRadius: 1,
-                        endRadius: 9
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
                     )
                 )
-                .frame(width: 11, height: 11)
+                .frame(width: 9, height: 15)
                 .overlay(
-                    Circle()
-                        .stroke(Color.black.opacity(0.26), lineWidth: 0.9)
+                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                        .stroke(Color.black.opacity(0.32), lineWidth: 0.9)
                 )
                 .overlay(
-                    Circle()
-                        .trim(from: 0.05, to: 0.45)
-                        .stroke(Color.white.opacity(0.85), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                        .stroke(Color.white.opacity(0.75), lineWidth: 0.8)
+                        .offset(x: 0.6, y: 0.6)
+                        .mask(
+                            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                        )
                 )
-                .offset(x: 17)
+                .offset(x: 18.5)
 
             // Twin-Wire Cast Shadow onto paper
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
                 SketchbookWireArcShape()
-                    .stroke(Color.black.opacity(0.22), style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
-                    .frame(width: 22, height: 6)
+                    .stroke(Color.black.opacity(0.24), style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+                    .frame(width: 22.5, height: 4.5)
                 SketchbookWireArcShape()
-                    .stroke(Color.black.opacity(0.22), style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
-                    .frame(width: 22, height: 6)
+                    .stroke(Color.black.opacity(0.24), style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+                    .frame(width: 22.5, height: 4.5)
             }
-            .offset(x: 1, y: 2.2)
-            .blur(radius: 1.0)
+            .offset(x: 0.5, y: 2.0)
+            .blur(radius: 0.9)
 
-            // Twin-Wire Metallic C-Loops wrapping from left edge into the hole
-            VStack(spacing: 4) {
+            // Twin-Wire Metallic C-Loops wrapping from left edge into the slot center (x = 22.5)
+            VStack(spacing: 3) {
                 singleMetallicWire
                 singleMetallicWire
             }
@@ -1055,8 +1058,8 @@ private struct SketchbookTwinRingCell: View {
         ZStack {
             // Outer gunmetal rim for crisp silhouette
             SketchbookWireArcShape()
-                .stroke(Color(hex: 0x374151), style: StrokeStyle(lineWidth: 3.8, lineCap: .round))
-                .frame(width: 22, height: 6)
+                .stroke(Color(hex: 0x374151), style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
+                .frame(width: 22.5, height: 4.5)
 
             // Brushed silver-titanium wire body
             SketchbookWireArcShape()
@@ -1072,15 +1075,15 @@ private struct SketchbookTwinRingCell: View {
                         startPoint: .leading,
                         endPoint: .trailing
                     ),
-                    style: StrokeStyle(lineWidth: 2.7, lineCap: .round)
+                    style: StrokeStyle(lineWidth: 2.4, lineCap: .round)
                 )
-                .frame(width: 22, height: 6)
+                .frame(width: 22.5, height: 4.5)
 
             // Top specular highlight glint
             SketchbookWireArcShape()
-                .stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 0.85, lineCap: .round))
-                .frame(width: 18, height: 5)
-                .offset(y: -0.6)
+                .stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 0.8, lineCap: .round))
+                .frame(width: 19, height: 4)
+                .offset(x: -1, y: -0.5)
         }
     }
 }
@@ -1088,10 +1091,10 @@ private struct SketchbookTwinRingCell: View {
 private struct SketchbookWireArcShape: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let start = CGPoint(x: rect.minX, y: rect.maxY - 1)
-        let end = CGPoint(x: rect.maxX, y: rect.maxY - 1.5)
-        let control1 = CGPoint(x: rect.width * 0.25, y: rect.minY - 2.5)
-        let control2 = CGPoint(x: rect.width * 0.78, y: rect.minY - 2.0)
+        let start = CGPoint(x: rect.minX, y: rect.midY + 0.5)
+        let end = CGPoint(x: rect.maxX, y: rect.midY + 0.5)
+        let control1 = CGPoint(x: rect.width * 0.25, y: rect.minY - 2.2)
+        let control2 = CGPoint(x: rect.width * 0.78, y: rect.minY - 1.8)
         path.move(to: start)
         path.addCurve(to: end, control1: control1, control2: control2)
         return path
