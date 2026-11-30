@@ -40,110 +40,213 @@ struct ProfileView: View {
             ProfileBreathingBackground()
             
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 24) {
+                let progressManager = NutritionProgressManager(user: user)
+                let initialLetter = String(user.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)).uppercased()
+                let avatarInitial = initialLetter.isEmpty ? "A" : initialLetter
 
-                    VStack(spacing: 16) {
-                        Image(systemName: "person.crop.circle.fill")
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 100, height: 100)
-                            .foregroundStyle(themeManager.current.primaryGradient)
-                            .shadow(color: themeManager.current.primaryAccent.opacity(0.3), radius: 10, y: 5)
+                VStack(spacing: 18) {
 
-                        VStack(spacing: 4) {
-                            Text(user.name)
-                                .font(.system(size: 28, weight: .bold, design: .rounded))
-                            
-                            let progressManager = NutritionProgressManager(user: user)
-                            Text(progressManager.currentTitle)
-                                .font(.subheadline)
-                                .fontWeight(.bold)
-                                .foregroundColor(.themeOrange)
-                            
-                            Text("Active Goal: \(user.dailyCaloriesGoal) kcal")
-                                .font(.subheadline)
-                                .foregroundColor(.gray)
-                        }
-                        
-                        NutritionLevelProgressBar(progressManager: NutritionProgressManager(user: user))
-                            .padding(.vertical, 8)
+                    // Editorial Obsidian Hero Identity Card
+                    EditorialDarkCard(cornerRadius: 26, borderColor: EditorialPalette.cardBorderDarkFocused, padding: 20) {
+                        VStack(spacing: 18) {
+                            HStack(spacing: 14) {
+                                // Monogram Avatar with Level Progress Ring
+                                ZStack {
+                                    Circle()
+                                        .stroke(EditorialPalette.oat.opacity(0.14), lineWidth: 3)
+                                        .frame(width: 62, height: 62)
 
-                        Button(action: { showingEditProfile = true }) {
-                        Text("Edit Profile")
-                            .font(.system(size: 15, weight: .semibold, design: .rounded))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 24)
+                                    Circle()
+                                        .trim(from: 0, to: CGFloat(max(0.06, progressManager.progressPercentage)))
+                                        .stroke(
+                                            LinearGradient(
+                                                colors: [EditorialPalette.warmAmber, EditorialPalette.emerald],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            ),
+                                            style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                                        )
+                                        .frame(width: 62, height: 62)
+                                        .rotationEffect(.degrees(-90))
+
+                                    Circle()
+                                        .fill(EditorialPalette.chipDark)
+                                        .frame(width: 52, height: 52)
+                                        .overlay(
+                                            Text(avatarInitial)
+                                                .font(.system(size: 22, weight: .heavy, design: .rounded))
+                                                .foregroundStyle(EditorialPalette.oat)
+                                        )
+                                }
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(user.name.isEmpty ? String(localized: "Athlete") : user.name)
+                                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                                        .foregroundStyle(EditorialPalette.oat)
+                                        .lineLimit(1)
+
+                                    HStack(spacing: 6) {
+                                        Text(progressManager.currentTitle)
+                                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                                            .foregroundStyle(EditorialPalette.warmAmber)
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 3)
+                                            .background(EditorialPalette.warmAmber.opacity(0.14))
+                                            .clipShape(Capsule())
+
+                                        Text("• \(user.dailyCaloriesGoal) kcal")
+                                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                            .monospacedDigit()
+                                            .foregroundStyle(EditorialPalette.oat.opacity(0.65))
+                                    }
+                                }
+
+                                Spacer(minLength: 4)
+
+                                Button(action: {
+                                    HapticManager.shared.impact(style: .light)
+                                    showingEditProfile = true
+                                }) {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "pencil")
+                                            .font(.system(size: 11, weight: .bold))
+                                        Text("Edit")
+                                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                                    }
+                                    .foregroundStyle(EditorialPalette.textOnOat)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(EditorialPalette.oat)
+                                    .clipShape(Capsule())
+                                }
+                                .buttonStyle(BounceButtonStyle())
+                            }
+
+                            // Integrated XP Level Bar (no nested card)
+                            VStack(spacing: 7) {
+                                HStack {
+                                    Text("LVL \(user.level)")
+                                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                                        .foregroundStyle(EditorialPalette.warmAmber)
+                                    Spacer()
+                                    Text("\(progressManager.currentXPInLevel) XP")
+                                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(EditorialPalette.oat.opacity(0.85))
+                                    Spacer()
+                                    Text("LVL \(user.level + 1)")
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(EditorialPalette.oat.opacity(0.45))
+                                }
+
+                                GeometryReader { geo in
+                                    ZStack(alignment: .leading) {
+                                        Capsule()
+                                            .fill(EditorialPalette.oat.opacity(0.12))
+                                            .frame(height: 7)
+
+                                        Capsule()
+                                            .fill(
+                                                LinearGradient(
+                                                    colors: [EditorialPalette.warmAmber, EditorialPalette.emerald],
+                                                    startPoint: .leading,
+                                                    endPoint: .trailing
+                                                )
+                                            )
+                                            .frame(width: max(10, geo.size.width * CGFloat(progressManager.progressPercentage)), height: 7)
+                                    }
+                                }
+                                .frame(height: 7)
+                            }
+                            .padding(.horizontal, 12)
                             .padding(.vertical, 10)
-                            .background(themeManager.current.primaryAccent)
-                            .clipShape(Capsule())
-                            .shadow(color: themeManager.current.primaryAccent.opacity(0.3), radius: 5, y: 3)
+                            .background(EditorialPalette.chipDark)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                            // 3-Column Body Metrics Strip
+                            HStack(spacing: 10) {
+                                ProfileMetricTile(
+                                    value: String(format: "%.1f", NutritionMath.displayWeight(user.weight, useMetric: useMetricSystem)),
+                                    unit: NutritionMath.weightUnit(useMetric: useMetricSystem),
+                                    title: "Weight"
+                                )
+                                ProfileMetricTile(
+                                    value: useMetricSystem
+                                        ? "\(NutritionMath.displayHeight(user.height, useMetric: true))"
+                                        : NutritionMath.formattedHeight(cm: user.height, useMetric: false),
+                                    unit: useMetricSystem ? NutritionMath.heightUnit(useMetric: true) : "",
+                                    title: "Height"
+                                )
+                                ProfileMetricTile(
+                                    value: "\(user.age)",
+                                    unit: String(localized: "y.o"),
+                                    title: "Age"
+                                )
+                            }
+                        }
+                    }
+
+                    if user.height > 0 && user.weight > 0 {
+                        let heightM = user.height / 100.0
+                        let bmi = user.weight / (heightM * heightM)
+                        BMICardView(bmi: bmi)
+                    }
+
+                    // Editorial Nutrition Targets Card
+                    Button(action: {
+                        HapticManager.shared.impact(style: .light)
+                        showingNutritionSettings = true
+                    }) {
+                        VStack(alignment: .leading, spacing: 14) {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Nutrition Targets")
+                                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                                        .foregroundColor(EditorialPalette.inkPrimary)
+                                    Text("\(user.dailyCaloriesGoal) kcal daily budget")
+                                        .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                                        .monospacedDigit()
+                                        .foregroundColor(EditorialPalette.inkSecondary)
+                                }
+
+                                Spacer()
+
+                                Image(systemName: "slider.horizontal.3")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundColor(EditorialPalette.inkPrimary)
+                                    .frame(width: 34, height: 34)
+                                    .background(EditorialPalette.inkPrimary.opacity(0.06))
+                                    .clipShape(Circle())
+                            }
+
+                            HStack(spacing: 8) {
+                                MacroTargetChip(label: "Protein", grams: Int(user.targetProtein), color: EditorialPalette.softPeach)
+                                MacroTargetChip(label: "Fats", grams: Int(user.targetFats), color: EditorialPalette.warmAmber)
+                                MacroTargetChip(label: "Carbs", grams: Int(user.targetCarbs), color: EditorialPalette.oceanSlate)
+                            }
+                        }
+                        .padding(18)
+                        .background(Color.white.opacity(0.92))
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75)
+                        )
+                        .shadow(color: Color.black.opacity(0.04), radius: 12, y: 5)
                     }
                     .buttonStyle(BounceButtonStyle())
 
-                    HStack(spacing: 0) {
-                        ProfileStatItem(
-                            value: String(format: "%.1f", NutritionMath.displayWeight(user.weight, useMetric: useMetricSystem)),
-                            unit: NutritionMath.weightUnit(useMetric: useMetricSystem),
-                            title: "Weight"
-                        )
-                        Divider().frame(height: 40)
-                        ProfileStatItem(
-                            value: useMetricSystem
-                                ? "\(NutritionMath.displayHeight(user.height, useMetric: true))"
-                                : NutritionMath.formattedHeight(cm: user.height, useMetric: false),
-                            unit: useMetricSystem ? NutritionMath.heightUnit(useMetric: true) : "",
-                            title: "Height"
-                        )
-                        Divider().frame(height: 40)
-                        ProfileStatItem(value: "\(user.age)", unit: String(localized: "y.o"), title: "Age")
-                    }
-                    .padding(.top, 8)
+                    DailyXPQuestsCardView(user: user)
+
+                    StreakCardView(streak: viewModel?.currentStreak ?? 0)
+
+                    NutritionAchievementsCarousel(user: user)
+
+                    NutritionMethodologyDisclaimerView(citations: [.bmi, .bmrAndTdee], compact: true)
                 }
-                .premiumCardStyle()
-                
-                if user.height > 0 && user.weight > 0 {
-                    let heightM = user.height / 100.0
-                    let bmi = user.weight / (heightM * heightM)
-                    BMICardView(bmi: bmi)
-                }
-
-                NutritionMethodologyDisclaimerView(citations: [.bmi, .bmrAndTdee], compact: true)
-
-                Button(action: { showingNutritionSettings = true }) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Nutrition Targets")
-                                .font(.headline)
-                                .foregroundColor(.primary)
-
-                            HStack(spacing: 12) {
-                                MacroDotLabel(color: .themePeach, title: "P: \(Int(user.targetProtein))g")
-                                MacroDotLabel(color: .themeYellow, title: "F: \(Int(user.targetFats))g")
-                                MacroDotLabel(color: .drinkWater, title: "C: \(Int(user.targetCarbs))g")
-                            }
-                        }
-                        Spacer()
-                        Image(systemName: "chart.pie.fill")
-                            .font(.title2)
-                            .foregroundColor(themeManager.current.primaryAccent)
-                            .padding(12)
-                            .background(themeManager.current.primaryAccent.opacity(0.1))
-                            .clipShape(Circle())
-                    }
-                    .premiumCardStyle()
-                }
-                .buttonStyle(BounceButtonStyle())
-
-                DailyXPQuestsCardView(user: user)
-
-                StreakCardView(streak: viewModel?.currentStreak ?? 0)
-
-                NutritionAchievementsCarousel(user: user)
-
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
+                .padding(.bottom, 40)
             }
-            .padding(20)
-            .padding(.bottom, 40)
-        }
         }
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
@@ -151,7 +254,11 @@ struct ProfileView: View {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button(action: { showingSettings = true }) {
                     Image(systemName: "gearshape.fill")
-                        .foregroundColor(.gray)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(EditorialPalette.inkPrimary)
+                        .frame(width: 32, height: 32)
+                        .background(EditorialPalette.surfaceLight)
+                        .clipShape(Circle())
                 }
                 .accessibilityIdentifier("profile_settings_button")
             }
@@ -1591,37 +1698,103 @@ struct MacroAdjusterRow: View {
     }
 }
 
+private struct ProfileMetricTile: View {
+    let value: String
+    let unit: String
+    let title: String
+
+    var body: some View {
+        VStack(spacing: 3) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value)
+                    .font(.system(size: 19, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(EditorialPalette.oat)
+                if !unit.isEmpty {
+                    Text(unit)
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(EditorialPalette.oat.opacity(0.6))
+                }
+            }
+            Text(LocalizedStringKey(title))
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .foregroundStyle(EditorialPalette.oat.opacity(0.55))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(EditorialPalette.chipDark)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+private struct MacroTargetChip: View {
+    let label: String
+    let grams: Int
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(color)
+                .frame(width: 7, height: 7)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(LocalizedStringKey(label))
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundColor(EditorialPalette.inkSecondary)
+                Text("\(grams)g")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(EditorialPalette.inkPrimary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(color.opacity(0.10))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
 struct StreakCardView: View {
     let streak: Int
 
     var body: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 16) {
             ZStack {
                 Circle()
-                    .fill(Color.themeOrange.opacity(0.1))
-                    .frame(width: 60, height: 60)
+                    .fill((streak > 0 ? EditorialPalette.warmAmber : EditorialPalette.inkPrimary).opacity(0.12))
+                    .frame(width: 52, height: 52)
 
                 Image(systemName: "flame.fill")
-                    .font(.system(size: 32))
+                    .font(.system(size: 24, weight: .bold))
                     .foregroundStyle(
                         streak > 0
-                            ? LinearGradient(colors: [.themeOrange, .red], startPoint: .top, endPoint: .bottom)
-                            : LinearGradient(colors: [.gray.opacity(0.5), .gray], startPoint: .top, endPoint: .bottom)
+                            ? AnyShapeStyle(LinearGradient(colors: [EditorialPalette.warmAmber, .themeOrange], startPoint: .top, endPoint: .bottom))
+                            : AnyShapeStyle(EditorialPalette.inkSecondary.opacity(0.55))
                     )
             }
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text("\(streak) Day Streak!")
-                    .font(.title3)
-                    .bold()
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(EditorialPalette.inkPrimary)
 
                 Text(streak > 0 ? "Keep it up! You're doing great." : "Start logging meals to build your streak.")
-                    .font(.subheadline)
-                    .foregroundColor(.gray)
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundColor(EditorialPalette.inkSecondary)
             }
             Spacer()
         }
-        .premiumCardStyle()
+        .padding(18)
+        .background(Color.white.opacity(0.92))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75)
+        )
+        .shadow(color: Color.black.opacity(0.04), radius: 12, y: 5)
     }
 }
 
@@ -1686,32 +1859,30 @@ struct BMIScaleView: View {
             let maxBMI = 40.0
             let clampedBMI = max(minBMI, min(maxBMI, bmi))
             let percentage = (clampedBMI - minBMI) / (maxBMI - minBMI)
+            let dotSize: CGFloat = 16
 
             ZStack(alignment: .leading) {
-                // Background Gradient
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(LinearGradient(
-                        stops: [
-                            .init(color: .blue, location: 0.0),
-                            .init(color: .green, location: 0.25),
-                            .init(color: .orange, location: 0.6),
-                            .init(color: .red, location: 0.9)
-                        ],
-                        startPoint: .leading, endPoint: .trailing
-                    ))
-                    .frame(height: 12)
-
-                // Indicator
-                VStack(spacing: 0) {
-                    Image(systemName: "arrowtriangle.down.fill")
-                        .font(.system(size: 14))
-                        .foregroundColor(.primary)
-                    Spacer().frame(height: 12)
+                HStack(spacing: 3) {
+                    Capsule().fill(EditorialPalette.oceanSlate.opacity(0.75)).frame(width: geo.size.width * 0.14)
+                    Capsule().fill(EditorialPalette.emerald.opacity(0.85)).frame(width: geo.size.width * 0.26)
+                    Capsule().fill(EditorialPalette.warmAmber.opacity(0.85)).frame(width: geo.size.width * 0.20)
+                    Capsule().fill(EditorialPalette.softPeach.opacity(0.85))
                 }
-                .offset(x: geo.size.width * CGFloat(percentage) - 7, y: -10)
+                .frame(height: 8)
+
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: dotSize, height: dotSize)
+                    .overlay(
+                        Circle()
+                            .stroke(EditorialPalette.inkPrimary, lineWidth: 3)
+                    )
+                    .shadow(color: Color.black.opacity(0.18), radius: 3, y: 1)
+                    .offset(x: max(0, min(geo.size.width - dotSize, geo.size.width * CGFloat(percentage) - dotSize / 2)))
             }
+            .frame(height: dotSize)
         }
-        .frame(height: 24)
+        .frame(height: 18)
     }
 }
 
@@ -1720,46 +1891,50 @@ struct BMICardView: View {
     
     var category: (text: String, color: Color) {
         switch bmi {
-        case ..<18.5: return (String(localized: "Underweight"), .blue)
-        case 18.5..<25.0: return (String(localized: "Normal"), .green)
-        case 25.0..<30.0: return (String(localized: "Overweight"), .orange)
-        default: return (String(localized: "Obese"), .red)
+        case ..<18.5: return (String(localized: "Underweight"), EditorialPalette.oceanSlate)
+        case 18.5..<25.0: return (String(localized: "Normal"), EditorialPalette.emerald)
+        case 25.0..<30.0: return (String(localized: "Overweight"), EditorialPalette.warmAmber)
+        default: return (String(localized: "Obese"), EditorialPalette.softPeach)
         }
     }
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text("Body Mass Index")
-                        .font(.headline)
-                        .foregroundColor(.primary)
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .foregroundColor(EditorialPalette.inkPrimary)
                     Text("Healthy range: 18.5 - 24.9")
-                        .font(.caption)
-                        .foregroundColor(.gray)
+                        .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                        .foregroundColor(EditorialPalette.inkSecondary)
                 }
                 Spacer()
-                Text(String(format: "%.1f", bmi))
-                    .font(.system(size: 32, weight: .heavy, design: .rounded))
-                    .foregroundColor(category.color)
+                HStack(spacing: 8) {
+                    Text(category.text)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundColor(category.color)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(category.color.opacity(0.13))
+                        .clipShape(Capsule())
+
+                    Text(String(format: "%.1f", bmi))
+                        .font(.system(size: 28, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(EditorialPalette.inkPrimary)
+                }
             }
             
             BMIScaleView(bmi: bmi)
-            
-            HStack(spacing: 6) {
-                Image(systemName: "info.circle.fill")
-                    .foregroundColor(category.color)
-                Text("Your BMI indicates you are ")
-                    .font(.subheadline)
-                    .foregroundColor(.gray)
-                + Text(category.text)
-                    .font(.subheadline).bold()
-                    .foregroundColor(category.color)
-                + Text(".")
-                    .font(.subheadline)
-                    .foregroundColor(.gray)
-            }
         }
-        .premiumCardStyle()
+        .padding(18)
+        .background(Color.white.opacity(0.92))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75)
+        )
+        .shadow(color: Color.black.opacity(0.04), radius: 12, y: 5)
     }
 }

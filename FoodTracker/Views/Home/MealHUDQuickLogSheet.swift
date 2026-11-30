@@ -465,7 +465,7 @@ struct MealHUDQuickLogSheet: View {
                 onDismiss: {
                     if let pendingFood = pendingScannerFood {
                         pendingScannerFood = nil
-                        addFoodToStaged(pendingFood)
+                        commitFoodsImmediatelyAndDismiss([pendingFood])
                     } else if pendingManualEntryAfterScanner {
                         pendingManualEntryAfterScanner = false
                         showingManualAdd = true
@@ -485,7 +485,7 @@ struct MealHUDQuickLogSheet: View {
             }
             .sheet(isPresented: $showingManualAdd) {
                 AddIngredientModalView(initialName: searchText) { newCustomItem in
-                    addFoodToStaged(newCustomItem)
+                    commitFoodsImmediatelyAndDismiss([newCustomItem])
                 }
                 .presentationDetents([.fraction(0.85), .large])
                 .presentationCornerRadius(32)
@@ -493,7 +493,7 @@ struct MealHUDQuickLogSheet: View {
             }
             .fullScreenCover(item: $selectedFoodForDeepDetail) { food in
                 FoodDetailNutritionView(food: food, mealTitle: localizedMealType(selectedSlot)) { addedFood in
-                    addFoodToStaged(addedFood)
+                    commitFoodsImmediatelyAndDismiss([addedFood])
                 }
             }
             .sheet(isPresented: $showingAIConsentSheet) {
@@ -595,15 +595,14 @@ struct MealHUDQuickLogSheet: View {
 
                 Button(action: commitStagedMealAndDismiss) {
                     HStack(spacing: 6) {
-                        Text(String(format: String(localized: "Log to %@"), localizedMealType(selectedSlot)))
+                        Text(String(localized: "Save"))
                             .font(.system(size: 13.5, weight: .bold, design: .rounded))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                        Image(systemName: "arrow.right.circle.fill")
+                        Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 15))
                     }
                     .foregroundStyle(EditorialPalette.textOnOat)
-                    .padding(.horizontal, 15)
+                    .padding(.horizontal, 16)
                     .padding(.vertical, 11)
                     .background(EditorialPalette.oat)
                     .clipShape(Capsule())
@@ -639,6 +638,13 @@ struct MealHUDQuickLogSheet: View {
             stagedDrafts = MealHUDStaging.removingLast(named: food.name, from: stagedDrafts)
         }
         HapticManager.shared.impact(style: .light)
+    }
+
+    private func commitFoodsImmediatelyAndDismiss(_ foods: [FoodItem]) {
+        for food in foods {
+            stagedDrafts = MealHUDStaging.appending(food, to: stagedDrafts)
+        }
+        commitStagedMealAndDismiss()
     }
     
     private func commitStagedMealAndDismiss() {

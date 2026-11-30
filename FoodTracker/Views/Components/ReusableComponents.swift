@@ -106,8 +106,50 @@ struct DynamicEnergyDashboard: View {
     @State private var burnedPage = 0
     @State private var netPage = 0
 
+    private var activePageBinding: Binding<Int> {
+        switch selectedTab {
+        case .eaten: return $eatenPage
+        case .burned: return $burnedPage
+        case .net: return $netPage
+        }
+    }
+
+    private var currentSubPages: [String] {
+        switch selectedTab {
+        case .eaten:
+            return [
+                String(localized: "Overview"),
+                String(localized: "Macros"),
+                String(localized: "Micros"),
+                String(localized: "Meals")
+            ]
+        case .burned:
+            return [
+                String(localized: "Burned"),
+                String(localized: "Sources"),
+                String(localized: "Intensity"),
+                String(localized: "7d Trend")
+            ]
+        case .net:
+            return [
+                String(localized: "Balance"),
+                String(localized: "Equation"),
+                String(localized: "Weekly"),
+                String(localized: "Impact")
+            ]
+        }
+    }
+
+    private var activeAccentColor: Color {
+        switch selectedTab {
+        case .eaten: return .themePink
+        case .burned: return .themeOrange
+        case .net: return EditorialPalette.emerald
+        }
+    }
+
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
 
             HStack(spacing: 8) {
                 ForEach(EnergyTab.allCases, id: \.self) { tab in
@@ -118,22 +160,30 @@ struct DynamicEnergyDashboard: View {
                         }
                     }) {
                         Text(LocalizedStringKey(tab.rawValue))
-                            .font(.system(size: 14, weight: selectedTab == tab ? .bold : .medium))
+                            .font(.system(size: 14, weight: selectedTab == tab ? .bold : .medium, design: .rounded))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
-                            .background(selectedTab == tab ? Color.themePink : Color.white)
-                            .foregroundColor(selectedTab == tab ? .white : .gray)
+                            .background(selectedTab == tab ? Color.themePink : Color.white.opacity(0.88))
+                            .foregroundColor(selectedTab == tab ? .white : EditorialPalette.inkSecondary)
                             .clipShape(Capsule())
-                            .shadow(color: selectedTab == tab ? Color.themePink.opacity(0.3) : .black.opacity(0.02), radius: 4, y: 2)
+                            .shadow(color: selectedTab == tab ? Color.themePink.opacity(0.28) : .black.opacity(0.02), radius: 4, y: 2)
                     }
                 }
             }
             .padding(.horizontal, 20)
 
+            // Named sub-page selector strip so horizontal pages are immediately discoverable
+            EnergySubPageStrip(
+                titles: currentSubPages,
+                selection: activePageBinding,
+                accentColor: activeAccentColor
+            )
+            .padding(.horizontal, 20)
+
             Group {
                 switch selectedTab {
                 case .eaten:
-                    VStack(spacing: 12) {
+                    VStack(spacing: 10) {
                         TabView(selection: $eatenPage) {
                             EatenRingCard(summary: summary, user: user).tag(0)
                             DetailedMacroRingsCard(summary: summary, user: user).tag(1)
@@ -141,62 +191,175 @@ struct DynamicEnergyDashboard: View {
                             MealBreakdownCard(summary: summary).tag(3)
                         }
                         .tabViewStyle(.page(indexDisplayMode: .never))
-
                         .frame(height: 440)
 
-                        CustomPaginator(pageCount: 4, currentPage: eatenPage, color: .themePink)
+                        CustomPaginator(
+                            pageCount: 4,
+                            currentPage: $eatenPage,
+                            titles: currentSubPages,
+                            color: .themePink
+                        )
                     }
 
                 case .burned:
-                                  VStack(spacing: 12) {
-                                      TabView(selection: $burnedPage) {
-                                          BurnedRingCard(summary: summary, user: user).tag(0)
-                                          BurnedDetailsCard(summary: summary).tag(1)
+                    VStack(spacing: 10) {
+                        TabView(selection: $burnedPage) {
+                            BurnedRingCard(summary: summary, user: user).tag(0)
+                            BurnedDetailsCard(summary: summary).tag(1)
+                            ActivityIntensityCard(summary: summary).tag(2)
+                            BurnedWeeklyTrendCard(summaries: summaries).tag(3)
+                        }
+                        .tabViewStyle(.page(indexDisplayMode: .never))
+                        .frame(height: 440)
 
-                                          ActivityIntensityCard(summary: summary).tag(2)
-                                          BurnedWeeklyTrendCard(summaries: summaries).tag(3)
-                                      }
-                                      .tabViewStyle(.page(indexDisplayMode: .never))
-                                      .frame(height: 440)
+                        CustomPaginator(
+                            pageCount: 4,
+                            currentPage: $burnedPage,
+                            titles: currentSubPages,
+                            color: .themeOrange
+                        )
+                    }
 
-                                      CustomPaginator(pageCount: 4, currentPage: burnedPage, color: .themeOrange)
-                                  }
+                case .net:
+                    VStack(spacing: 10) {
+                        TabView(selection: $netPage) {
+                            NetRingCard(summary: summary, user: user).tag(0)
+                            NetDetailsCard(summary: summary).tag(1)
+                            WeeklyEnergyBankCard(summaries: summaries, user: user).tag(2)
+                            NetGoalImpactCard(summary: summary, user: user).tag(3)
+                        }
+                        .tabViewStyle(.page(indexDisplayMode: .never))
+                        .frame(height: 440)
 
-                              case .net:
-                                  VStack(spacing: 12) {
-                                      TabView(selection: $netPage) {
-                                          NetRingCard(summary: summary, user: user).tag(0)
-                                          NetDetailsCard(summary: summary).tag(1)
+                        CustomPaginator(
+                            pageCount: 4,
+                            currentPage: $netPage,
+                            titles: currentSubPages,
+                            color: EditorialPalette.emerald
+                        )
+                    }
+                }
+            }
+            .animation(.easeInOut(duration: 0.3), value: selectedTab)
+        }
+    }
+}
 
-                                          WeeklyEnergyBankCard(summaries: summaries, user: user).tag(2)
-                                          NetGoalImpactCard(summary: summary, user: user).tag(3)
-                                      }
-                                      .tabViewStyle(.page(indexDisplayMode: .never))
-                                      .frame(height: 440)
+private struct EnergySubPageStrip: View {
+    let titles: [String]
+    @Binding var selection: Int
+    let accentColor: Color
 
-                                      CustomPaginator(pageCount: 4, currentPage: netPage, color: .green)
-                                  }
-                              }
-                          }
-                          .animation(.easeInOut(duration: 0.3), value: selectedTab)
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(titles.enumerated()), id: \.offset) { idx, title in
+                let isSelected = selection == idx
+                Button {
+                    HapticManager.shared.impact(style: .light)
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) {
+                        selection = idx
+                    }
+                } label: {
+                    Text(title)
+                        .font(.system(size: 11.5, weight: isSelected ? .bold : .semibold, design: .rounded))
+                        .foregroundColor(isSelected ? .white : EditorialPalette.inkSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 6)
+                        .background(
+                            Capsule()
+                                .fill(isSelected ? EditorialPalette.inkPrimary : EditorialPalette.surfaceLight)
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(isSelected ? accentColor.opacity(0.45) : EditorialPalette.hairlineLight, lineWidth: 0.75)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 }
 
 struct CustomPaginator: View {
     let pageCount: Int
-    let currentPage: Int
+    @Binding var currentPage: Int
+    var titles: [String] = []
     let color: Color
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(0..<pageCount, id: \.self) { index in
-                Circle()
-                    .fill(currentPage == index ? color : Color.gray.opacity(0.3))
-                    .frame(width: currentPage == index ? 8 : 6, height: currentPage == index ? 8 : 6)
-                    .animation(.spring(), value: currentPage)
+        HStack(spacing: 12) {
+            Button {
+                guard currentPage > 0 else { return }
+                HapticManager.shared.impact(style: .light)
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) {
+                    currentPage -= 1
+                }
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(currentPage > 0 ? EditorialPalette.inkPrimary : EditorialPalette.inkSecondary.opacity(0.35))
+                    .frame(width: 26, height: 26)
+                    .background(EditorialPalette.surfaceLight)
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75))
+            }
+            .buttonStyle(.plain)
+            .disabled(currentPage == 0)
+
+            HStack(spacing: 6) {
+                ForEach(0..<pageCount, id: \.self) { index in
+                    Capsule()
+                        .fill(currentPage == index ? color : EditorialPalette.inkPrimary.opacity(0.18))
+                        .frame(width: currentPage == index ? 20 : 6, height: 6)
+                        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: currentPage)
+                }
+            }
+
+            if currentPage + 1 < pageCount, titles.indices.contains(currentPage + 1) {
+                Button {
+                    HapticManager.shared.impact(style: .light)
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) {
+                        currentPage += 1
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(titles[currentPage + 1])
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .foregroundColor(EditorialPalette.inkPrimary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(EditorialPalette.surfaceLight)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75))
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button {
+                    guard currentPage + 1 < pageCount else { return }
+                    HapticManager.shared.impact(style: .light)
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) {
+                        currentPage += 1
+                    }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(EditorialPalette.inkSecondary.opacity(0.35))
+                        .frame(width: 26, height: 26)
+                        .background(EditorialPalette.surfaceLight)
+                        .clipShape(Circle())
+                        .overlay(Circle().strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75))
+                }
+                .buttonStyle(.plain)
+                .disabled(true)
             }
         }
+        .padding(.horizontal, 20)
     }
 }
 
