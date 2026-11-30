@@ -6,7 +6,7 @@ enum StreakBadgeCopy {
     }
 }
 
-// MARK: - Streak Badge (Apple HIG HUD Standard)
+// MARK: - Streak Badge (Minimal Inline Editorial Style)
 public struct StreakFireBadgeView: View {
     public let streakDays: Int
 
@@ -14,29 +14,38 @@ public struct StreakFireBadgeView: View {
         self.streakDays = streakDays
     }
 
-    public var body: some View {
-        let title = StreakBadgeCopy.label(days: streakDays)
-        HStack(spacing: 5) {
-            Image(systemName: "flame.fill")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(Color(red: 1.0, green: 0.58, blue: 0.0))
+    private var isActive: Bool { streakDays > 0 }
 
-            Text(title)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
+    public var body: some View {
+        let accessibilityTitle = StreakBadgeCopy.label(days: streakDays)
+        HStack(spacing: 3.5) {
+            Image(systemName: isActive ? "flame.fill" : "flame")
+                .font(.system(size: 12, weight: isActive ? .semibold : .medium))
+                .foregroundStyle(
+                    isActive
+                    ? AnyShapeStyle(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 1.0, green: 0.62, blue: 0.05),
+                                Color(red: 1.0, green: 0.36, blue: 0.12)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    : AnyShapeStyle(Color.textGray.opacity(0.65))
+                )
+
+            Text("\(streakDays)d")
+                .font(.system(size: 13, weight: isActive ? .bold : .semibold, design: .rounded))
                 .monospacedDigit()
+                .contentTransition(.numericText())
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .foregroundStyle(Color.primary.opacity(0.9))
+                .foregroundStyle(isActive ? Color.primary.opacity(0.85) : Color.textGray.opacity(0.75))
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(Color(UIColor.secondarySystemGroupedBackground))
-        .clipShape(Capsule())
-        .overlay(
-            Capsule()
-                .strokeBorder(Color(red: 1.0, green: 0.58, blue: 0.0).opacity(0.25), lineWidth: 1.0)
-        )
+        .padding(.horizontal, 2)
+        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(title)
+        .accessibilityLabel(accessibilityTitle)
     }
 }

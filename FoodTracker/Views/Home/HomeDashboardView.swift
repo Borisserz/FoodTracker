@@ -895,11 +895,15 @@ struct HeaderView: View {
                     .font(.system(size: 22, weight: .bold, design: .rounded))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     Text(relativeDateString)
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .foregroundColor(.textGray)
-                    
+
+                    Text("•")
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundColor(.textGray.opacity(0.45))
+
                     StreakFireBadgeView(streakDays: user?.streakDays ?? 0)
                         .spotlightTarget(step: .streakFire)
                 }
