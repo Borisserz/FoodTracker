@@ -897,14 +897,14 @@ struct HeaderView: View {
                     .minimumScaleFactor(0.75)
                 HStack(spacing: 6) {
                     Text(relativeDateString)
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundColor(.textGray)
+                        .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                        .foregroundColor(EditorialPalette.inkPrimary.opacity(0.74))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.82)
+                        .minimumScaleFactor(0.78)
 
                     Text("•")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundColor(.textGray.opacity(0.45))
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundColor(EditorialPalette.inkPrimary.opacity(0.42))
 
                     StreakFireBadgeView(streakDays: user?.streakDays ?? 0)
                         .spotlightTarget(step: .streakFire)

@@ -18,9 +18,9 @@ public struct StreakFireBadgeView: View {
 
     public var body: some View {
         let accessibilityTitle = StreakBadgeCopy.label(days: streakDays)
-        HStack(spacing: 3.5) {
-            Image(systemName: isActive ? "flame.fill" : "flame")
-                .font(.system(size: 12, weight: isActive ? .semibold : .medium))
+        HStack(spacing: 4) {
+            Image(systemName: "flame.fill")
+                .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(
                     isActive
                     ? AnyShapeStyle(
@@ -33,16 +33,16 @@ public struct StreakFireBadgeView: View {
                             endPoint: .bottom
                         )
                     )
-                    : AnyShapeStyle(Color.textGray.opacity(0.65))
+                    : AnyShapeStyle(Color(hex: 0xD97706))
                 )
 
-            Text("\(streakDays)d streak")
-                .font(.system(size: 13, weight: isActive ? .bold : .semibold, design: .rounded))
+            Text("\(streakDays) day streak")
+                .font(.system(size: 13.5, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .lineLimit(1)
-                .minimumScaleFactor(0.82)
-                .foregroundStyle(isActive ? Color.primary.opacity(0.85) : Color.textGray.opacity(0.75))
+                .minimumScaleFactor(0.78)
+                .foregroundStyle(EditorialPalette.inkPrimary.opacity(isActive ? 0.95 : 0.88))
         }
         .padding(.horizontal, 2)
         .padding(.vertical, 2)
