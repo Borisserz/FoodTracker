@@ -231,14 +231,26 @@ final class FoodTrackerUITests: XCTestCase {
         XCTAssertTrue(app.textFields["hud_quick_log_search_field"].waitForExistence(timeout: 5))
     }
 
+    private func openQuickLogFromBreakfast(in app: XCUIApplication) -> XCUIElement {
+        let breakfast = app.buttons["meal_card_quick_add_Breakfast"]
+        if !breakfast.waitForExistence(timeout: 5) {
+            app.swipeUp()
+        }
+        XCTAssertTrue(breakfast.waitForExistence(timeout: 8))
+        for _ in 0..<5 where !breakfast.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(breakfast.isHittable)
+        breakfast.tap()
+        return breakfast
+    }
+
     func testHUDQuickLogPlusDoesNotOpenDetailAndRemoveClearsTray() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTestingSkipOnboarding", "-uiTestingDisableSpotlight"]
         app.launch()
 
-        let search = app.buttons["home_spotlight_search_button"]
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
-        search.tap()
+        _ = openQuickLogFromBreakfast(in: app)
 
         let field = app.textFields["hud_quick_log_search_field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -298,16 +310,11 @@ final class FoodTrackerUITests: XCTestCase {
     }
 
     private func logFirstHUDResult(in app: XCUIApplication, query: String) {
-        let search = app.buttons["home_spotlight_search_button"]
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
-        if !search.isHittable {
-            app.swipeDown()
-        }
-        search.tap()
+        let breakfast = openQuickLogFromBreakfast(in: app)
         let field = app.textFields["hud_quick_log_search_field"]
         if !field.waitForExistence(timeout: 3) {
             saveShot("reopen-miss-\(query)", app: app)
-            search.tap()
+            breakfast.tap()
         }
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
@@ -337,8 +344,8 @@ final class FoodTrackerUITests: XCTestCase {
         commit.tap()
         let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: field)
         _ = XCTWaiter.wait(for: [closed], timeout: 4)
-        XCTAssertTrue(search.waitForExistence(timeout: 8), "Quick log should dismiss back to Home")
-        XCTAssertTrue(search.isHittable)
+        let breakfastAfter = app.buttons["meal_card_quick_add_Breakfast"]
+        XCTAssertTrue(breakfastAfter.waitForExistence(timeout: 8), "Quick log should dismiss back to Home")
     }
 
     func testCaptureAppStoreShowcaseScreens() throws {
@@ -406,10 +413,7 @@ final class FoodTrackerUITests: XCTestCase {
             if eatenButton.exists && eatenButton.isHittable { eatenButton.tap() }
         }
 
-        let search = app.buttons["home_spotlight_search_button"]
-        XCTAssertTrue(search.waitForExistence(timeout: 8.0))
-        if !search.isHittable { app.swipeDown() }
-        search.tap()
+        _ = openQuickLogFromBreakfast(in: app)
 
         let field = app.textFields["hud_quick_log_search_field"]
         XCTAssertTrue(field.waitForExistence(timeout: 6.0))

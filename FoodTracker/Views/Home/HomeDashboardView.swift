@@ -145,36 +145,6 @@ struct HomeDashboardContentView: View {
                           HeaderView(selectedDate: selectedDate, user: currentUser, onProfileTap: { navigateToProfile = true }, onShareTap: { shareDailySummary() })
                               .id("header_streak")
                           CalendarCarouselView(selectedDate: $selectedDate)
-                          
-                          // Quick Spotlight Search Button (Apple HIG HUD)
-                          Button(action: {
-                              HapticManager.shared.impact(style: .medium)
-                              self.quickAddSheetSlot = IdentifiableString(value: suggestedMealSlot())
-                          }) {
-                              HStack(spacing: 10) {
-                                  Image(systemName: "magnifyingglass")
-                                      .font(.system(size: 15, weight: .semibold))
-                                      .foregroundColor(.secondary)
-                                  Text(String(localized: "Search foods, scan meal or barcode..."))
-                                      .font(.system(size: 14, weight: .medium, design: .rounded))
-                                      .foregroundColor(.secondary)
-                                  Spacer()
-                                  Image(systemName: "camera.viewfinder")
-                                      .font(.system(size: 16, weight: .semibold))
-                                      .foregroundColor(EditorialPalette.inkPrimary)
-                              }
-                              .padding(.horizontal, 16)
-                              .padding(.vertical, 12)
-                              .background(EditorialPalette.surfaceLight)
-                              .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                              .overlay(
-                                  RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                      .strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75)
-                              )
-                          }
-                          .buttonStyle(BounceButtonStyle())
-                          .accessibilityIdentifier("home_spotlight_search_button")
-                          .padding(.horizontal, 20)
                           InsightsWidget(summary: currentSummary, user: currentUser)
 
                           DynamicEnergyDashboard(summary: currentSummary, summaries: summaries, user: currentUser)
@@ -790,15 +760,6 @@ struct HomeDashboardContentView: View {
             }
         default:
             break
-        }
-    }
-
-    private func suggestedMealSlot(for date: Date = .now) -> String {
-        switch Calendar.current.component(.hour, from: date) {
-        case 5..<11: return "Breakfast"
-        case 11..<16: return "Lunch"
-        case 16..<21: return "Dinner"
-        default: return "Snack"
         }
     }
 
