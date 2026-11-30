@@ -9,7 +9,7 @@ struct ProfileBreathingBackground: View {
 
 struct NutritionLevelProgressBar: View {
     let progressManager: NutritionProgressManager
-    @Environment(\.colorScheme) private var colorScheme 
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let progress = CGFloat(progressManager.progressPercentage)
@@ -32,7 +32,7 @@ struct NutritionLevelProgressBar: View {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.05)) 
+                        .fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.05))
                         .frame(height: 12)
                     Capsule()
                         .fill(LinearGradient(colors: [.themeOrange, .themePink], startPoint: .leading, endPoint: .trailing))
@@ -43,167 +43,688 @@ struct NutritionLevelProgressBar: View {
             .frame(height: 12)
         }
         .padding()
-        .background(colorScheme == .dark ? Color.white.opacity(0.03) : Color.white) 
+        .background(colorScheme == .dark ? Color.white.opacity(0.03) : Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.05), lineWidth: 1)) 
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.05), radius: 5, y: 2) 
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.05), lineWidth: 1))
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.05), radius: 5, y: 2)
         .padding(.horizontal, 20)
     }
 }
 
+// MARK: - Profile Trophies Preview Carousel (Tapping opens 3D Zoom-Out Trophy Vault)
 struct NutritionAchievementsCarousel: View {
     let user: User
-    let achievements: [Achievement] = Achievement.all
-    @Environment(\.colorScheme) private var colorScheme 
+    var onSelectAchievement: ((Achievement) -> Void)? = nil
 
-    @State private var currentIndex: CGFloat = 0
-    @GestureState private var dragOffset: CGFloat = 0
+    private let achievements: [Achievement] = Achievement.all
 
-    var body: some View {
-        let total = CGFloat(achievements.count)
-        let current = currentIndex - (dragOffset / 250)
-
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .bottom) {
-                Text("Your trophies (Swipe)")
-                    .font(.title3).bold()
-                    .foregroundColor(colorScheme == .dark ? .white : .black)
-                Spacer()
-            }
-            .padding(.horizontal, 20)
-
-            ZStack {
-                ForEach(0..<achievements.count, id: \.self) { i in
-                    let distance = shortestDistance(from: current, to: CGFloat(i), total: total)
-                    let angle = distance * (360.0 / total)
-                    let angleRad = angle * .pi / 180
-
-                    let x = sin(angleRad) * 280
-                    let z = cos(angleRad)
-
-                    let scale = 0.75 + 0.25 * z
-                    let opacity = max(0, 0.1 + 0.9 * z)
-                    
-                    let achievement = achievements[i]
-                    let isUnlocked = user.unlockedAchievements.contains(achievement.id)
-
-                    NutritionAchievementDesignerCard(
-                        achievement: achievement,
-                        isUnlocked: isUnlocked
-                    )
-                    .offset(x: x)
-                    .scaleEffect(scale)
-                    .opacity(z > -0.3 ? opacity : 0)
-                    .zIndex(z)
-                    .rotation3DEffect(.degrees(angle * 0.7), axis: (x: 0, y: 1, z: 0))
-                }
-            }
-            .frame(height: 240)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture()
-                    .updating($dragOffset) { val, state, _ in
-                        state = val.translation.width
-                    }
-                    .onEnded { val in
-                        let moved = val.translation.width / 250
-                        let target = round(currentIndex - moved)
-                        withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) {
-                            currentIndex = target
-                        }
-                    }
-            )
-        }
+    private var unlockedCount: Int {
+        achievements.filter { user.unlockedAchievements.contains($0.id) }.count
     }
 
-    func shortestDistance(from current: CGFloat, to target: CGFloat, total: CGFloat) -> CGFloat {
-        let diff = target - current
-        var wrapped = diff.truncatingRemainder(dividingBy: total)
-        if wrapped < 0 { wrapped += total }
-        if wrapped > total / 2.0 { wrapped -= total }
-        return wrapped
+    /// Shows unlocked trophies first, then upcoming ones, for an immediately rewarding preview.
+    private var orderedPreview: [Achievement] {
+        let unlocked = achievements.filter { user.unlockedAchievements.contains($0.id) }
+        let locked = achievements.filter { !user.unlockedAchievements.contains($0.id) }
+        return unlocked + locked
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(String(localized: "Trophy Vault"))
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundStyle(EditorialPalette.inkPrimary)
+
+                    Text(String(format: String(localized: "%lld of %lld unlocked"), unlockedCount, achievements.count))
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(EditorialPalette.inkSecondary)
+                }
+
+                Spacer()
+
+                Button {
+                    HapticManager.shared.impact(style: .medium)
+                    if let first = orderedPreview.first {
+                        onSelectAchievement?(first)
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(String(localized: "Explore All"))
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                        Image(systemName: "square.grid.3x3.fill")
+                            .font(.system(size: 11, weight: .bold))
+                    }
+                    .foregroundStyle(EditorialPalette.textOnOat)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(EditorialPalette.inkPrimary)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(BounceButtonStyle())
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(orderedPreview) { achievement in
+                        let isUnlocked = user.unlockedAchievements.contains(achievement.id)
+                        Button {
+                            HapticManager.shared.impact(style: .medium)
+                            onSelectAchievement?(achievement)
+                        } label: {
+                            NutritionAchievementDesignerCard(
+                                achievement: achievement,
+                                isUnlocked: isUnlocked
+                            )
+                        }
+                        .buttonStyle(BounceButtonStyle())
+                    }
+                }
+                .padding(.vertical, 6)
+                .padding(.horizontal, 2)
+            }
+        }
+        .padding(18)
+        .background(Color.white.opacity(0.92))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75)
+        )
+        .shadow(color: Color.black.opacity(0.04), radius: 12, y: 5)
     }
 }
 
 struct NutritionAchievementDesignerCard: View {
     let achievement: Achievement
     let isUnlocked: Bool
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     @State private var isBreathing = false
-    @State private var showCloud = false
 
-    private var glowColor: Color {
-        guard isUnlocked else { return colorScheme == .dark ? Color.white.opacity(0.1) : Color.gray.opacity(0.4) }
-        return achievement.color
+    private var accentColor: Color {
+        isUnlocked ? achievement.color : Color.gray.opacity(0.55)
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            VStack(spacing: 12) {
+        VStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill(
+                        isUnlocked
+                        ? AnyShapeStyle(
+                            RadialGradient(
+                                colors: [accentColor.opacity(0.30), accentColor.opacity(0.06)],
+                                center: .center,
+                                startRadius: 4,
+                                endRadius: 30
+                            )
+                        )
+                        : AnyShapeStyle(Color.black.opacity(0.05))
+                    )
+                    .frame(width: 56, height: 56)
+
                 Image(systemName: achievement.icon)
-                    .font(.system(size: 40))
-                    .foregroundStyle(isUnlocked
-                                     ? AnyShapeStyle(LinearGradient(colors: [.white, glowColor], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                     : AnyShapeStyle(colorScheme == .dark ? Color.white.opacity(0.3) : Color.gray))
+                    .font(.system(size: 25, weight: .bold))
+                    .foregroundStyle(
+                        isUnlocked
+                        ? AnyShapeStyle(
+                            LinearGradient(
+                                colors: [accentColor, accentColor.opacity(0.72)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        : AnyShapeStyle(Color.gray.opacity(0.45))
+                    )
 
-                VStack(spacing: 4) {
-                    Text(achievement.title)
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(colorScheme == .dark ? .white : (isUnlocked ? .black : .gray)) 
-                        .multilineTextAlignment(.center)
-                        .lineLimit(3).minimumScaleFactor(0.8).allowsTightening(true)
-                        .minimumScaleFactor(0.7)
-
-                    Text(isUnlocked ? "Unlocked" : "Locked")
-                        .font(.caption)
-                        .foregroundColor(.gray)
-                        .lineLimit(2).minimumScaleFactor(0.8).allowsTightening(true)
-                }
-            }
-            .frame(width: 130, height: 160)
-            .background(colorScheme == .dark ? Color.black.opacity(0.6) : Color(UIColor.secondarySystemGroupedBackground))
-            .background(glowColor.opacity(isUnlocked ? 0.15 : 0.0))
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(colorScheme == .dark ? Color.white.opacity(0.15) : Color.black.opacity(0.1), lineWidth: 1))
-            .shadow(color: glowColor.opacity(isBreathing && isUnlocked ? 0.6 : (colorScheme == .dark ? 0.1 : 0.05)), radius: isBreathing ? 20 : 5)
-            .onLongPressGesture(minimumDuration: 0.1, maximumDistance: 50, perform: {}, onPressingChanged: { isPressing in
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
-                    showCloud = isPressing
-                    if isPressing { HapticManager.shared.impact(style: .soft) }
-                }
-            })
-            .onAppear {
-                if isUnlocked && !reduceMotion {
-                    withAnimation(.easeInOut(duration: .random(in: 1.5...2.5)).repeatForever(autoreverses: true)) {
-                        isBreathing = true
-                    }
+                if !isUnlocked {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Color.white)
+                        .padding(4)
+                        .background(Color.black.opacity(0.42))
+                        .clipShape(Circle())
+                        .offset(x: 19, y: 19)
                 }
             }
 
-            if showCloud {
-                VStack(spacing: 0) {
-                    Text(achievement.description)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(colorScheme == .dark ? .black.opacity(0.8) : .white) 
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(colorScheme == .dark ? Color.white.opacity(0.95) : Color.black.opacity(0.8)) 
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
+            VStack(spacing: 3) {
+                Text(achievement.title)
+                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(isUnlocked ? EditorialPalette.inkPrimary : Color.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.82)
 
-                    BubbleTail()
-                        .fill(colorScheme == .dark ? Color.white.opacity(0.95) : Color.black.opacity(0.8)) 
-                        .frame(width: 14, height: 8)
-                }
-                .offset(y: -175)
-                .transition(.scale(scale: 0.5, anchor: .bottom).combined(with: .opacity))
-                .zIndex(10)
+                Text(achievement.rarity.title.uppercased())
+                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                    .foregroundStyle(isUnlocked ? achievement.rarity.badgeColor : Color.secondary.opacity(0.65))
             }
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 14)
+        .frame(width: 118, height: 148)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(isUnlocked ? Color.white : Color(UIColor.tertiarySystemGroupedBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(
+                    isUnlocked ? accentColor.opacity(isBreathing ? 0.55 : 0.28) : Color.black.opacity(0.06),
+                    lineWidth: isUnlocked ? 1.2 : 0.75
+                )
+        )
+        .shadow(
+            color: isUnlocked ? accentColor.opacity(isBreathing ? 0.22 : 0.10) : Color.clear,
+            radius: isBreathing ? 12 : 6,
+            y: 3
+        )
+        .onAppear {
+            if isUnlocked && !reduceMotion {
+                withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                    isBreathing = true
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 3D Camera Pull-Back Trophy Vault Overlay (Interactive Tile Grid + Hover/Scrub Inspector)
+private struct AchievementTileFrameKey: PreferenceKey {
+    static var defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
+struct AchievementsVaultOverlay: View {
+    let user: User
+    let summaries: [DailySummary]
+    let initialAchievement: Achievement
+    let onDismiss: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var selectedCategory: AchievementCategory? = nil
+    @State private var focusedAchievement: Achievement
+    @State private var tileFrames: [String: CGRect] = [:]
+    @State private var isScrubbingTiles = false
+    @State private var appeared = false
+
+    private let gridColumns = [
+        GridItem(.flexible(), spacing: 11),
+        GridItem(.flexible(), spacing: 11),
+        GridItem(.flexible(), spacing: 11)
+    ]
+
+    init(
+        user: User,
+        summaries: [DailySummary],
+        initialAchievement: Achievement,
+        onDismiss: @escaping () -> Void
+    ) {
+        self.user = user
+        self.summaries = summaries
+        self.initialAchievement = initialAchievement
+        self.onDismiss = onDismiss
+        _focusedAchievement = State(initialValue: initialAchievement)
+    }
+
+    private var filteredAchievements: [Achievement] {
+        guard let selectedCategory else { return Achievement.all }
+        return Achievement.all.filter { $0.category == selectedCategory }
+    }
+
+    private var unlockedCount: Int {
+        Achievement.all.filter { user.unlockedAchievements.contains($0.id) }.count
+    }
+
+    private func selectFocused(_ item: Achievement, triggerHaptic: Bool = true) {
+        guard focusedAchievement.id != item.id else { return }
+        if triggerHaptic {
+            HapticManager.shared.selection()
+        }
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+            focusedAchievement = item
+        }
+    }
+
+    private func closeVault() {
+        HapticManager.shared.impact(style: .light)
+        if reduceMotion {
+            onDismiss()
+        } else {
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
+                appeared = false
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                onDismiss()
+            }
+        }
+    }
+
+    var body: some View {
+        let isFocusedUnlocked = user.unlockedAchievements.contains(focusedAchievement.id)
+        let focusedProgress = NutritionMath.achievementProgress(for: focusedAchievement, user: user, summaries: summaries)
+
+        ZStack {
+            // Deep atmospheric backdrop with radial ambient glow matching focused trophy
+            Color(hex: 0x0B0C10)
+                .opacity(appeared ? 0.90 : 0.0)
+                .ignoresSafeArea()
+                .onTapGesture { closeVault() }
+
+            RadialGradient(
+                colors: [
+                    (isFocusedUnlocked ? focusedAchievement.color : focusedAchievement.rarity.badgeColor).opacity(appeared ? 0.28 : 0.0),
+                    Color.clear
+                ],
+                center: .top,
+                startRadius: 20,
+                endRadius: 420
+            )
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .animation(.easeInOut(duration: 0.35), value: focusedAchievement.id)
+
+            // Main Vault Camera Pull-Back Container
+            VStack(spacing: 14) {
+                // Header
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(String(localized: "Trophy Vault"))
+                            .font(.system(size: 24, weight: .heavy, design: .rounded))
+                            .foregroundStyle(EditorialPalette.oat)
+
+                        Text(String(format: String(localized: "%lld of %lld unlocked"), unlockedCount, Achievement.all.count))
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .foregroundStyle(EditorialPalette.oat.opacity(0.65))
+                    }
+
+                    Spacer()
+
+                    Button(action: closeVault) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(EditorialPalette.oat)
+                            .frame(width: 36, height: 36)
+                            .background(Color.white.opacity(0.12))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(BounceButtonStyle())
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+
+                // Floating Live Info Inspector HUD (Updates instantly on hover / hold-slide / tap)
+                inspectorCard(
+                    achievement: focusedAchievement,
+                    isUnlocked: isFocusedUnlocked,
+                    progress: focusedProgress
+                )
+                .padding(.horizontal, 18)
+
+                // Category Filter Bar
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        categoryChip(title: String(localized: "All"), icon: "square.grid.2x2.fill", isSelected: selectedCategory == nil) {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                                selectedCategory = nil
+                            }
+                        }
+                        ForEach(AchievementCategory.allCases) { category in
+                            categoryChip(title: category.title, icon: category.icon, isSelected: selectedCategory == category) {
+                                withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                                    selectedCategory = category
+                                    if let first = Achievement.all.first(where: { $0.category == category }) {
+                                        focusedAchievement = first
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                }
+
+                // Interaction hint
+                HStack(spacing: 6) {
+                    Image(systemName: "hand.point.up.left.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(EditorialPalette.warmAmber)
+                    Text(String(localized: "Tap or hold & slide across tiles to inspect"))
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(EditorialPalette.oat.opacity(0.58))
+                }
+
+                // 3D Interactive Trophy Tile Board
+                ScrollView(showsIndicators: false) {
+                    LazyVGrid(columns: gridColumns, spacing: 11) {
+                        ForEach(Array(filteredAchievements.enumerated()), id: \.element.id) { index, item in
+                            let isUnlocked = user.unlockedAchievements.contains(item.id)
+                            let isFocused = focusedAchievement.id == item.id
+                            let itemProgress = NutritionMath.achievementProgress(for: item, user: user, summaries: summaries)
+
+                            TrophyVaultTile(
+                                achievement: item,
+                                isUnlocked: isUnlocked,
+                                isFocused: isFocused,
+                                progressRatio: itemProgress.ratio
+                            )
+                            .background(
+                                GeometryReader { geo in
+                                    Color.clear.preference(
+                                        key: AchievementTileFrameKey.self,
+                                        value: [item.id: geo.frame(in: .named("TrophyVaultGridSpace"))]
+                                    )
+                                }
+                            )
+                            .onTapGesture {
+                                selectFocused(item)
+                            }
+                            .onHover { hovering in
+                                if hovering {
+                                    selectFocused(item, triggerHaptic: false)
+                                }
+                            }
+                            .opacity(appeared ? 1 : 0)
+                            .scaleEffect(appeared ? 1 : 0.84)
+                            .rotation3DEffect(
+                                .degrees(appeared ? 0 : 14),
+                                axis: (x: 1, y: 0, z: 0),
+                                perspective: 0.6
+                            )
+                            .animation(
+                                reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.80).delay(Double(min(index, 12)) * 0.02),
+                                value: appeared
+                            )
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 6)
+                    .padding(.bottom, 32)
+                    .coordinateSpace(name: "TrophyVaultGridSpace")
+                    .onPreferenceChange(AchievementTileFrameKey.self) { frames in
+                        tileFrames = frames
+                    }
+                    .simultaneousGesture(
+                        LongPressGesture(minimumDuration: 0.14)
+                            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("TrophyVaultGridSpace")))
+                            .onChanged { value in
+                                switch value {
+                                case .second(true, let drag):
+                                    isScrubbingTiles = true
+                                    if let location = drag?.location,
+                                       let hitID = tileFrames.first(where: { $0.value.contains(location) })?.key,
+                                       let hitItem = filteredAchievements.first(where: { $0.id == hitID }) {
+                                        selectFocused(hitItem)
+                                    }
+                                default:
+                                    break
+                                }
+                            }
+                            .onEnded { _ in
+                                isScrubbingTiles = false
+                            }
+                    )
+                }
+                .scrollDisabled(isScrubbingTiles)
+            }
+            .scaleEffect(appeared ? 1.0 : 1.14)
+            .opacity(appeared ? 1.0 : 0.0)
+            .rotation3DEffect(
+                .degrees(appeared ? 0 : -8),
+                axis: (x: 1, y: 0, z: 0),
+                perspective: 0.55
+            )
+        }
+        .onAppear {
+            if reduceMotion {
+                appeared = true
+            } else {
+                withAnimation(.spring(response: 0.46, dampingFraction: 0.82)) {
+                    appeared = true
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func inspectorCard(
+        achievement: Achievement,
+        isUnlocked: Bool,
+        progress: AchievementProgress
+    ) -> some View {
+        let accent = isUnlocked ? achievement.color : achievement.rarity.badgeColor
+
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [accent.opacity(isUnlocked ? 0.36 : 0.16), accent.opacity(0.05)],
+                                center: .center,
+                                startRadius: 4,
+                                endRadius: 34
+                            )
+                        )
+                        .frame(width: 60, height: 60)
+
+                    Circle()
+                        .strokeBorder(accent.opacity(isUnlocked ? 0.65 : 0.25), lineWidth: 1.5)
+                        .frame(width: 60, height: 60)
+
+                    Image(systemName: achievement.icon)
+                        .font(.system(size: 26, weight: .bold))
+                        .foregroundStyle(isUnlocked ? accent : EditorialPalette.oat.opacity(0.45))
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(achievement.rarity.title.uppercased())
+                            .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                            .foregroundStyle(achievement.rarity.badgeColor)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(achievement.rarity.badgeColor.opacity(0.16))
+                            .clipShape(Capsule())
+
+                        Text("+\(achievement.xpReward) XP")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(EditorialPalette.warmAmber)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(EditorialPalette.warmAmber.opacity(0.14))
+                            .clipShape(Capsule())
+
+                        Spacer(minLength: 2)
+
+                        Label(
+                            isUnlocked ? String(localized: "Unlocked") : String(localized: "Locked"),
+                            systemImage: isUnlocked ? "checkmark.seal.fill" : "lock.fill"
+                        )
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(isUnlocked ? EditorialPalette.emerald : EditorialPalette.oat.opacity(0.5))
+                    }
+
+                    Text(achievement.title)
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundStyle(EditorialPalette.oat)
+                        .lineLimit(1)
+
+                    Text(achievement.description)
+                        .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(EditorialPalette.oat.opacity(0.75))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            // Progress Bar
+            VStack(spacing: 5) {
+                HStack {
+                    Text(achievement.category.title)
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(EditorialPalette.oat.opacity(0.55))
+
+                    Spacer()
+
+                    Text("\(progress.label) • \(Int((progress.ratio * 100).rounded()))%")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(isUnlocked ? EditorialPalette.emerald : EditorialPalette.oat.opacity(0.8))
+                }
+
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.10))
+                            .frame(height: 6)
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: isUnlocked ? [EditorialPalette.emerald, accent] : [accent.opacity(0.8), accent],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .frame(width: max(8, geo.size.width * CGFloat(isUnlocked ? 1.0 : progress.ratio)), height: 6)
+                    }
+                }
+                .frame(height: 6)
+            }
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Color(hex: 0x161820).opacity(0.95))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(accent.opacity(isUnlocked ? 0.55 : 0.24), lineWidth: 1.2)
+        )
+        .shadow(color: accent.opacity(isUnlocked ? 0.24 : 0.08), radius: 18, y: 8)
+        .id(achievement.id)
+        .transition(.opacity)
+    }
+
+    @ViewBuilder
+    private func categoryChip(title: String, icon: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: {
+            HapticManager.shared.selection()
+            action()
+        }) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .bold))
+                Text(title)
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+            }
+            .foregroundStyle(isSelected ? EditorialPalette.textOnOat : EditorialPalette.oat.opacity(0.75))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(isSelected ? EditorialPalette.oat : Color.white.opacity(0.09))
+            .clipShape(Capsule())
+        }
+        .buttonStyle(BounceButtonStyle())
+    }
+}
+
+private struct TrophyVaultTile: View {
+    let achievement: Achievement
+    let isUnlocked: Bool
+    let isFocused: Bool
+    let progressRatio: Double
+
+    private var accent: Color {
+        isUnlocked ? achievement.color : achievement.rarity.badgeColor
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                Circle()
+                    .fill(
+                        isUnlocked
+                        ? accent.opacity(isFocused ? 0.30 : 0.18)
+                        : Color.white.opacity(isFocused ? 0.10 : 0.05)
+                    )
+                    .frame(width: 46, height: 46)
+
+                Image(systemName: achievement.icon)
+                    .font(.system(size: 21, weight: .bold))
+                    .foregroundStyle(
+                        isUnlocked
+                        ? accent
+                        : EditorialPalette.oat.opacity(isFocused ? 0.65 : 0.30)
+                    )
+
+                if !isUnlocked {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundStyle(EditorialPalette.oat.opacity(0.85))
+                        .padding(3.5)
+                        .background(Color.black.opacity(0.62))
+                        .clipShape(Circle())
+                        .offset(x: 16, y: 16)
+                }
+            }
+
+            Text(achievement.title)
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundStyle(isUnlocked ? EditorialPalette.oat : EditorialPalette.oat.opacity(isFocused ? 0.85 : 0.48))
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.82)
+
+            // Mini tile progress bar
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.white.opacity(0.09))
+                        .frame(height: 3.5)
+                    Capsule()
+                        .fill(isUnlocked ? EditorialPalette.emerald : accent.opacity(0.75))
+                        .frame(width: max(progressRatio > 0 ? 5 : 0, geo.size.width * CGFloat(isUnlocked ? 1.0 : progressRatio)), height: 3.5)
+                }
+            }
+            .frame(height: 3.5)
+            .padding(.horizontal, 4)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .frame(height: 122)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(
+                    isFocused
+                    ? Color(hex: 0x1E222E)
+                    : (isUnlocked ? Color(hex: 0x151822) : Color(hex: 0x11131A))
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(
+                    isFocused
+                    ? accent.opacity(0.95)
+                    : (isUnlocked ? accent.opacity(0.28) : Color.white.opacity(0.07)),
+                    lineWidth: isFocused ? 1.8 : 1.0
+                )
+        )
+        .scaleEffect(isFocused ? 1.06 : 0.98)
+        .rotation3DEffect(
+            .degrees(isFocused ? -4 : 0),
+            axis: (x: 1, y: 0, z: 0),
+            perspective: 0.7
+        )
+        .shadow(
+            color: isFocused ? accent.opacity(0.38) : Color.clear,
+            radius: isFocused ? 14 : 0,
+            y: isFocused ? 6 : 0
+        )
+        .zIndex(isFocused ? 5 : 0)
+        .animation(.spring(response: 0.26, dampingFraction: 0.72), value: isFocused)
     }
 }
 

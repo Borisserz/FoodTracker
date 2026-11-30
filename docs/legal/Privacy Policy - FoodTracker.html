@@ -64,13 +64,14 @@ App you agree to the practices described below.
 </tr>
 </table>
 
-<h2>2. HealthKit Data</h2>
+<h2>2. HealthKit &amp; Apple Calendar (EventKit) Data</h2>
 <p>
 When you grant permission, the App reads health metrics (such as active energy burned, workouts, and body weight) from Apple HealthKit
 solely to display them inside the App and compute nutrition insights. We also write data 
-(such as dietary energy, water intake, logged activities, and weight) to HealthKit if you explicitly allow it. We do
-<strong>not</strong> use HealthKit data for advertising, data brokering, or marketing, and we
-do not share HealthKit data with third parties. HealthKit data is processed on your device.
+(such as dietary energy, water intake, logged activities, and weight) to HealthKit if you explicitly allow it.
+If you optionally connect Apple Calendar (EventKit) inside the Nutrition Journal, the App reads calendar event titles and dates on-device to display daily schedule context alongside your nutrition logs, and writes daily meal summary events to your default calendar only when you tap save.
+We do <strong>not</strong> use HealthKit or Calendar data for advertising, data brokering, or marketing, and we
+do not share HealthKit or Calendar data with third-party AI services or external servers. Both are processed strictly on your device.
 </p>
 
 <h2>3. How Your Data Is Stored</h2>
@@ -115,7 +116,7 @@ When you consent and invoke an AI feature (Plate Scan, Menu Helper, Fridge-to-Re
 <li><strong>OpenRouter</strong> (AI vision and language model routing via our backend proxy forwarding only to disclosed downstream model providers: <strong>Google</strong> and <strong>Recursive</strong> with <code>data_collection: "deny"</code>, plus <strong>Particle AI</strong> free-tier fallback which may permit provider model training under OpenRouter's free-tier terms) — <a href="https://openrouter.ai/privacy">OpenRouter Privacy Policy</a></li>
 <li><strong>FatSecret Platform API</strong> (food and barcode database search via our backend proxy) — <a href="https://www.fatsecret.com/static/legal/privacy">FatSecret Privacy</a></li>
 <li><strong>OpenFoodFacts</strong> (open food and barcode database queries) — <a href="https://world.openfoodfacts.org/terms-of-use">OpenFoodFacts Terms</a></li>
-<li><strong>Apple HealthKit, CloudKit &amp; Sign in with Apple</strong> — governed by <a href="https://www.apple.com/legal/privacy/">Apple’s Privacy Policy</a></li>
+<li><strong>Apple HealthKit, EventKit (Calendar), CloudKit &amp; Sign in with Apple</strong> — governed by <a href="https://www.apple.com/legal/privacy/">Apple’s Privacy Policy</a></li>
 </ul>
 
 <h2>6. Data Sharing</h2>

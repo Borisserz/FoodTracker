@@ -549,15 +549,7 @@ enum NutritionMath {
         let streak = consecutiveStreak(from: summaries, relativeTo: referenceDate, calendar: calendar)
         user.streakDays = streak
 
-        var hydrationByDay: [Date: Double] = [:]
-        var hasLoggedAnyCalories = false
-        for summary in summaries {
-            let day = calendar.startOfDay(for: summary.date)
-            if summary.totalCalories > 0 {
-                hasLoggedAnyCalories = true
-            }
-            hydrationByDay[day, default: 0] += summary.totalPureWaterLiters
-        }
+        let metrics = computeAchievementMetrics(for: user, summaries: summaries, streak: streak, calendar: calendar)
 
         func unlock(_ id: String) {
             if !user.unlockedAchievements.contains(id) {
@@ -565,10 +557,194 @@ enum NutritionMath {
             }
         }
 
-        if hasLoggedAnyCalories { unlock("first_log") }
+        if metrics.hasLoggedAnyCalories { unlock("first_log") }
+        if metrics.hasBreakfast { unlock("early_bird") }
+        if metrics.maxMealSlotsInDay >= 3 { unlock("full_day_logger") }
+        if metrics.proteinGoalDays >= 1 { unlock("protein_hit") }
+        if metrics.proteinGoalDays >= 5 { unlock("protein_week") }
+        if metrics.hasBalancedCalorieDay { unlock("balanced_macro") }
+        if metrics.maxFiberGrams >= 25 { unlock("micro_master") }
+        if metrics.totalLoggedMeals >= 25 { unlock("meals_25") }
+        if metrics.totalLoggedMeals >= 100 { unlock("meals_100") }
+
         if streak >= 3 { unlock("streak_3") }
         if streak >= 7 { unlock("streak_7") }
-        if hydrationByDay.values.contains(where: { $0 >= 2.5 }) { unlock("water_pro") }
+        if streak >= 14 { unlock("streak_14") }
+        if streak >= 30 { unlock("streak_30") }
+
+        if metrics.maxWaterLiters >= 1.0 { unlock("water_starter") }
+        if metrics.maxWaterLiters >= 2.5 { unlock("water_pro") }
+        if metrics.water2LDays >= 5 { unlock("water_streak_5") }
+
+        if metrics.maxActiveBurned >= 400 { unlock("active_burner") }
+        if user.level >= 5 || user.totalXP >= 2_000 { unlock("xp_master") }
+    }
+
+    private struct AchievementMetrics {
+        let streak: Int
+        let hasLoggedAnyCalories: Bool
+        let hasBreakfast: Bool
+        let maxMealSlotsInDay: Int
+        let totalLoggedMeals: Int
+        let proteinGoalDays: Int
+        let hasBalancedCalorieDay: Bool
+        let maxFiberGrams: Double
+        let maxWaterLiters: Double
+        let water2LDays: Int
+        let maxActiveBurned: Int
+    }
+
+    @MainActor
+    private static func computeAchievementMetrics(
+        for user: User,
+        summaries: [DailySummary],
+        streak: Int,
+        calendar: Calendar
+    ) -> AchievementMetrics {
+        struct DayTotals {
+            var calories = 0
+            var protein = 0.0
+            var fiber = 0.0
+            var waterLiters = 0.0
+            var activeBurned = 0
+            var slots = Set<String>()
+        }
+
+        var byDay: [Date: DayTotals] = [:]
+        var totalLoggedMeals = 0
+        var hasBreakfast = false
+
+        for summary in summaries {
+            let day = calendar.startOfDay(for: summary.date)
+            var totals = byDay[day] ?? DayTotals()
+            totals.calories += summary.totalCalories
+            totals.protein += summary.totalProtein
+            totals.fiber += summary.totalFiber
+            totals.waterLiters += summary.totalPureWaterLiters
+            totals.activeBurned = max(totals.activeBurned, summary.activeCaloriesBurned + summary.localActivityCalories)
+
+            for meal in (summary.meals ?? []) where meal.totalCalories > 0 {
+                totalLoggedMeals += 1
+                let slot = DailySummary.canonicalMealSlot(meal.title)
+                totals.slots.insert(slot)
+                if slot == "Breakfast" {
+                    hasBreakfast = true
+                }
+            }
+            byDay[day] = totals
+        }
+
+        let proteinTarget = max(50.0, user.targetProtein)
+        let calGoal = max(1200, user.dailyCaloriesGoal)
+        let lowerCal = Int(Double(calGoal) * 0.90)
+        let upperCal = Int(Double(calGoal) * 1.10)
+
+        var hasLoggedAnyCalories = false
+        var maxSlots = 0
+        var proteinDays = 0
+        var hasBalanced = false
+        var maxFiber = 0.0
+        var maxWater = 0.0
+        var water2LDays = 0
+        var maxBurned = 0
+
+        for totals in byDay.values {
+            if totals.calories > 0 { hasLoggedAnyCalories = true }
+            maxSlots = max(maxSlots, totals.slots.count)
+            if totals.protein >= proteinTarget * 0.95 { proteinDays += 1 }
+            if totals.calories >= lowerCal && totals.calories <= upperCal { hasBalanced = true }
+            maxFiber = max(maxFiber, totals.fiber)
+            maxWater = max(maxWater, totals.waterLiters)
+            if totals.waterLiters >= 2.0 { water2LDays += 1 }
+            maxBurned = max(maxBurned, totals.activeBurned)
+        }
+
+        return AchievementMetrics(
+            streak: streak,
+            hasLoggedAnyCalories: hasLoggedAnyCalories,
+            hasBreakfast: hasBreakfast,
+            maxMealSlotsInDay: maxSlots,
+            totalLoggedMeals: totalLoggedMeals,
+            proteinGoalDays: proteinDays,
+            hasBalancedCalorieDay: hasBalanced,
+            maxFiberGrams: maxFiber,
+            maxWaterLiters: maxWater,
+            water2LDays: water2LDays,
+            maxActiveBurned: maxBurned
+        )
+    }
+
+    @MainActor
+    static func achievementProgress(
+        for achievement: Achievement,
+        user: User,
+        summaries: [DailySummary],
+        referenceDate: Date = Date(),
+        calendar: Calendar = .current
+    ) -> AchievementProgress {
+        let streak = max(user.streakDays, consecutiveStreak(from: summaries, relativeTo: referenceDate, calendar: calendar))
+        let metrics = computeAchievementMetrics(for: user, summaries: summaries, streak: streak, calendar: calendar)
+        let unlocked = user.unlockedAchievements.contains(achievement.id)
+
+        switch achievement.id {
+        case "first_log":
+            let cur = (unlocked || metrics.hasLoggedAnyCalories) ? 1 : 0
+            return AchievementProgress(current: cur, target: 1, label: "\(cur) / 1")
+        case "early_bird":
+            let cur = (unlocked || metrics.hasBreakfast) ? 1 : 0
+            return AchievementProgress(current: cur, target: 1, label: "\(cur) / 1")
+        case "full_day_logger":
+            let cur = unlocked ? 3 : min(3, metrics.maxMealSlotsInDay)
+            return AchievementProgress(current: cur, target: 3, label: "\(cur) / 3")
+        case "protein_hit":
+            let cur = (unlocked || metrics.proteinGoalDays >= 1) ? 1 : 0
+            return AchievementProgress(current: cur, target: 1, label: "\(cur) / 1")
+        case "protein_week":
+            let cur = unlocked ? 5 : min(5, metrics.proteinGoalDays)
+            return AchievementProgress(current: cur, target: 5, label: "\(cur) / 5")
+        case "balanced_macro":
+            let cur = (unlocked || metrics.hasBalancedCalorieDay) ? 1 : 0
+            return AchievementProgress(current: cur, target: 1, label: "\(cur) / 1")
+        case "micro_master":
+            let cur = unlocked ? 25 : min(25, Int(metrics.maxFiberGrams.rounded()))
+            return AchievementProgress(current: cur, target: 25, label: "\(cur) / 25g")
+        case "meals_25":
+            let cur = unlocked ? 25 : min(25, metrics.totalLoggedMeals)
+            return AchievementProgress(current: cur, target: 25, label: "\(cur) / 25")
+        case "meals_100":
+            let cur = unlocked ? 100 : min(100, metrics.totalLoggedMeals)
+            return AchievementProgress(current: cur, target: 100, label: "\(cur) / 100")
+        case "streak_3":
+            let cur = unlocked ? 3 : min(3, streak)
+            return AchievementProgress(current: cur, target: 3, label: "\(cur) / 3")
+        case "streak_7":
+            let cur = unlocked ? 7 : min(7, streak)
+            return AchievementProgress(current: cur, target: 7, label: "\(cur) / 7")
+        case "streak_14":
+            let cur = unlocked ? 14 : min(14, streak)
+            return AchievementProgress(current: cur, target: 14, label: "\(cur) / 14")
+        case "streak_30":
+            let cur = unlocked ? 30 : min(30, streak)
+            return AchievementProgress(current: cur, target: 30, label: "\(cur) / 30")
+        case "water_starter":
+            let ml = unlocked ? 1000 : min(1000, Int((metrics.maxWaterLiters * 1000).rounded()))
+            return AchievementProgress(current: ml, target: 1000, label: String(format: "%.1f / 1.0 L", Double(ml) / 1000.0))
+        case "water_pro":
+            let ml = unlocked ? 2500 : min(2500, Int((metrics.maxWaterLiters * 1000).rounded()))
+            return AchievementProgress(current: ml, target: 2500, label: String(format: "%.1f / 2.5 L", Double(ml) / 1000.0))
+        case "water_streak_5":
+            let cur = unlocked ? 5 : min(5, metrics.water2LDays)
+            return AchievementProgress(current: cur, target: 5, label: "\(cur) / 5")
+        case "active_burner":
+            let cur = unlocked ? 400 : min(400, metrics.maxActiveBurned)
+            return AchievementProgress(current: cur, target: 400, label: "\(cur) / 400 kcal")
+        case "xp_master":
+            let cur = unlocked ? 2000 : min(2000, user.totalXP)
+            return AchievementProgress(current: cur, target: 2000, label: "\(cur) / 2000 XP")
+        default:
+            let cur = unlocked ? 1 : 0
+            return AchievementProgress(current: cur, target: 1, label: "\(cur) / 1")
+        }
     }
 
     // MARK: - Unit Formatting (Metric vs Imperial)

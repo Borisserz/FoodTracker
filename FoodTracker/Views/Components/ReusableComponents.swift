@@ -19,6 +19,12 @@ class HapticManager {
         generator.prepare()
         generator.notificationOccurred(type)
     }
+
+    func selection() {
+        let generator = UISelectionFeedbackGenerator()
+        generator.prepare()
+        generator.selectionChanged()
+    }
 }
 
 struct MacroBatteryView: View {

@@ -27,12 +27,13 @@ Paste into App Store Connect → App Review Information → Notes.
 
 **AI Coach tab → Profile & Settings → Settings (gear) → Account → Delete Account**.
 
-## HealthKit & iCloud Background Sync
+## HealthKit, Apple Calendar (EventKit) & iCloud Background Sync
 
-Optional. Used only on-device when the user enables Apple Health sync:
-- **Read:** Body Mass, Step Count, Active Energy Burned, and Workouts.
-- **Write:** Dietary Energy Consumed, Dietary Water, Active Energy Burned, Body Mass, and Workouts.
-- **Apple Health (HealthKit) data is never sent to third-party AI services** or used for advertising/marketing.
+Optional. Used only on-device when the user enables sync:
+- **Apple Health Read:** Body Mass, Step Count, Active Energy Burned, and Workouts.
+- **Apple Health Write:** Dietary Energy Consumed, Dietary Water, Active Energy Burned, Body Mass, and Workouts.
+- **Apple Calendar (EventKit):** Optional from the Nutrition Journal calendar sheet. Reads event titles/times on-device to show daily context dots alongside nutrition logs, and optionally saves an all-day meal summary event to the user's default calendar when tapped.
+- **Apple Health (HealthKit) and Apple Calendar (EventKit) data are never sent to third-party AI services** or used for advertising/marketing.
 - `UIBackgroundModes` includes `remote-notification` solely for silent SwiftData private iCloud (`CloudKit`) database change notifications (no marketing push notifications).
 
 ## Optional Companion App (WorkoutTracker)

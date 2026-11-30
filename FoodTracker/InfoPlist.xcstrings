@@ -25,6 +25,30 @@
         "pt-PT" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker" } }
       }
     },
+    "NSCalendarsFullAccessUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker connects to your iPhone Calendar so you can view your daily schedule alongside your nutrition journal and save daily meal summaries to your calendar." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker подключается к Календарю iPhone, чтобы показывать расписание дня рядом с дневником питания и сохранять дневные сводки калорий в календарь." } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker verbindet sich mit Ihrem iPhone-Kalender, damit Sie Ihren Tagesplan neben Ihrem Ernährungstagebuch sehen und tägliche Zusammenfassungen speichern können." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker se conecta al Calendario de tu iPhone para mostrar tu agenda junto a tu diario de nutrición y guardar resúmenes diarios de comidas." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker se connecte à votre Calendrier iPhone pour afficher votre agenda à côté de votre journal alimentaire et enregistrer vos bilans quotidiens." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker si collega al Calendario di iPhone per mostrare i tuoi impegni accanto al diario alimentare e salvare i riepiloghi giornalieri dei pasti." } },
+        "pt-PT" : { "stringUnit" : { "state" : "translated", "value" : "O FoodTracker liga-se ao Calendário do iPhone para mostrar a sua agenda junto ao diário alimentar e guardar resumos diários das refeições." } }
+      }
+    },
+    "NSCalendarsUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker connects to your iPhone Calendar so you can view your daily schedule alongside your nutrition journal and save daily meal summaries to your calendar." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker подключается к Календарю iPhone, чтобы показывать расписание дня рядом с дневником питания и сохранять дневные сводки калорий в календарь." } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker verbindet sich mit Ihrem iPhone-Kalender, damit Sie Ihren Tagesplan neben Ihrem Ernährungstagebuch sehen und tägliche Zusammenfassungen speichern können." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker se conecta al Calendario de tu iPhone para mostrar tu agenda junto a tu diario de nutrición y guardar resúmenes diarios de comidas." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker se connecte à votre Calendrier iPhone pour afficher votre agenda à côté de votre journal alimentaire et enregistrer vos bilans quotidiens." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "FoodTracker si collega al Calendario di iPhone per mostrare i tuoi impegni accanto al diario alimentare e salvare i riepiloghi giornalieri dei pasti." } },
+        "pt-PT" : { "stringUnit" : { "state" : "translated", "value" : "O FoodTracker liga-se ao Calendário do iPhone para mostrar a sua agenda junto ao diário alimentar e guardar resumos diários das refeições." } }
+      }
+    },
     "NSCameraUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {

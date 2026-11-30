@@ -4,6 +4,10 @@ enum StreakBadgeCopy {
     static func label(days: Int) -> String {
         String(format: String(localized: String.LocalizationValue("%lld DAY STREAK")), days)
     }
+
+    static func inlineLabel(days: Int) -> String {
+        String(format: String(localized: String.LocalizationValue("%lld day streak")), days)
+    }
 }
 
 // MARK: - Streak Badge (Minimal Inline Editorial Style)
@@ -36,7 +40,7 @@ public struct StreakFireBadgeView: View {
                     : AnyShapeStyle(Color(hex: 0xD97706))
                 )
 
-            Text("\(streakDays) day streak")
+            Text(StreakBadgeCopy.inlineLabel(days: streakDays))
                 .font(.system(size: 13.5, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText())

@@ -2,6 +2,7 @@ import XCTest
 import UIKit
 import SwiftData
 import HealthKit
+import EventKit
 import UserNotifications
 @testable import FoodTracker
 
@@ -752,6 +753,219 @@ final class AppStoreReadinessTests: XCTestCase {
                 XCTAssertFalse(val.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "Empty \(locale) for \(key)")
             }
         }
+    }
+
+    func testAppleCalendarEventLabelFormattingUnwrapsOptionalAndHandlesFallback() {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "HH:mm"
+        let sampleDate = Date(timeIntervalSince1970: 14 * 3600 + 30 * 60) // 14:30 UTC
+
+        let timed = AppleCalendarSyncManager.formattedEventLabel(
+            title: "Team Lunch",
+            isAllDay: false,
+            startDate: sampleDate,
+            timeFormatter: formatter
+        )
+        XCTAssertEqual(timed, "14:30 Team Lunch")
+        XCTAssertFalse(timed.contains("Optional("))
+
+        let allDay = AppleCalendarSyncManager.formattedEventLabel(
+            title: "Meal Prep",
+            isAllDay: true,
+            startDate: sampleDate,
+            timeFormatter: formatter
+        )
+        XCTAssertEqual(allDay, "Meal Prep")
+
+        let untitled = AppleCalendarSyncManager.formattedEventLabel(
+            title: nil,
+            isAllDay: false,
+            startDate: sampleDate,
+            timeFormatter: formatter
+        )
+        XCTAssertTrue(untitled.hasPrefix("14:30 "))
+        XCTAssertFalse(untitled.contains("Optional("))
+        XCTAssertFalse(untitled.trimmingCharacters(in: .whitespacesAndNewlines) == "14:30")
+    }
+
+    func testAppleCalendarDeniedAuthorizationStatusDetection() {
+        XCTAssertTrue(AppleCalendarSyncManager.isDeniedStatus(.denied))
+        XCTAssertTrue(AppleCalendarSyncManager.isDeniedStatus(.restricted))
+        XCTAssertFalse(AppleCalendarSyncManager.isDeniedStatus(.notDetermined))
+        XCTAssertFalse(AppleCalendarSyncManager.isDeniedStatus(.fullAccess))
+    }
+
+    func testStreakBadgeInlineCopyUsesLocalizedTemplate() {
+        let zero = StreakBadgeCopy.inlineLabel(days: 0)
+        let seven = StreakBadgeCopy.inlineLabel(days: 7)
+        XCTAssertTrue(zero.contains("0"))
+        XCTAssertTrue(seven.contains("7"))
+    }
+
+    func testColleagueRedesignAndEventKitStringsLocalizedAcrossAllSevenLocales() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+
+        let infoPlistCatalogURL = projectRoot.appendingPathComponent("FoodTracker/InfoPlist.xcstrings")
+        let infoPlistData = try Data(contentsOf: infoPlistCatalogURL)
+        let infoPlistJson = try XCTUnwrap(try JSONSerialization.jsonObject(with: infoPlistData) as? [String: Any])
+        let infoPlistStrings = try XCTUnwrap(infoPlistJson["strings"] as? [String: Any])
+
+        for key in ["NSCalendarsFullAccessUsageDescription", "NSCalendarsUsageDescription"] {
+            let entry = try XCTUnwrap(infoPlistStrings[key] as? [String: Any], "Missing InfoPlist key: \(key)")
+            let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any], "Missing localizations for \(key)")
+            for locale in ["en", "ru", "de", "es", "fr", "it", "pt-PT"] {
+                let locDict = try XCTUnwrap(localizations[locale] as? [String: Any], "Missing \(locale) for \(key)")
+                let unit = try XCTUnwrap(locDict["stringUnit"] as? [String: Any])
+                let val = unit["value"] as? String ?? ""
+                XCTAssertFalse(val.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "Empty \(locale) for \(key)")
+            }
+        }
+
+        let catalogURL = projectRoot.appendingPathComponent("Localizable.xcstrings")
+        let data = try Data(contentsOf: catalogURL)
+        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let strings = try XCTUnwrap(json["strings"] as? [String: Any])
+
+        let keys = [
+            "%lld day streak",
+            "Nutrition Journal",
+            "Tap a day to preview • Swipe to turn pages",
+            "Apple Calendar",
+            "Calendar Synced",
+            "Calendar Event",
+            "Calendar Access Disabled",
+            "Enable Calendar access in iOS Settings to view your schedule alongside your nutrition journal and save daily summaries.",
+            "Open Settings",
+            "Open Today",
+            "Open %@",
+            "%lldd tracked",
+            "avg %lld kcal",
+            "Hydration: %@ • No meals logged",
+            "No meals logged for this day",
+            "Overview",
+            "Macros",
+            "Micros",
+            "Burned",
+            "Sources",
+            "Intensity",
+            "7d Trend",
+            "Balance",
+            "Equation",
+            "Weekly",
+            "Impact",
+            "DAILY NUTRITION RECEIPT",
+            "KCAL LOGGED",
+            "MEAL LEDGER",
+            "%lld ENTRIES",
+            "No meals logged yet — clean slate.",
+            "METABOLIC JOURNAL",
+            "REST & RECOVERY DAY",
+            "FUEL FOR ~%lld MIN OF RUNNING",
+            "Edit",
+            "LVL %lld",
+            "HYDRATION COACH"
+        ]
+
+        for key in keys {
+            let entry = try XCTUnwrap(strings[key] as? [String: Any], "Missing key: \(key)")
+            let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any], "Missing localizations: \(key)")
+            for locale in ["en", "ru", "de", "es", "fr", "it", "pt-PT"] {
+                let locDict = try XCTUnwrap(localizations[locale] as? [String: Any], "Missing \(locale) for \(key)")
+                let unit = try XCTUnwrap(locDict["stringUnit"] as? [String: Any])
+                let val = unit["value"] as? String ?? ""
+                XCTAssertFalse(val.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "Empty \(locale) for \(key)")
+            }
+        }
+    }
+
+    func testDailyQuestStoreAcceptAndClaimPersistForTodayAndResetNextDay() {
+        let suiteName = "DailyQuestStoreTests_\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let day1 = "2026-11-30"
+        let day2 = "2026-12-01"
+
+        XCTAssertTrue(DailyQuestStore.acceptedIDs(for: day1, defaults: defaults).isEmpty)
+        DailyQuestStore.accept("steps", for: day1, defaults: defaults)
+        DailyQuestStore.accept("water", for: day1, defaults: defaults)
+        XCTAssertEqual(DailyQuestStore.acceptedIDs(for: day1, defaults: defaults), ["steps", "water"])
+
+        // Next day starts fresh
+        XCTAssertTrue(DailyQuestStore.acceptedIDs(for: day2, defaults: defaults).isEmpty)
+
+        DailyQuestStore.acceptAll(["steps", "meals", "water", "protein"], for: day1, defaults: defaults)
+        XCTAssertEqual(DailyQuestStore.acceptedIDs(for: day1, defaults: defaults).count, 4)
+
+        DailyQuestStore.markClaimed("meals", for: day1, defaults: defaults)
+        XCTAssertTrue(DailyQuestStore.claimedIDs(for: day1, defaults: defaults).contains("meals"))
+        XCTAssertTrue(DailyQuestStore.acceptedIDs(for: day1, defaults: defaults).contains("meals"))
+    }
+
+    func testDailyXPQuestsEvaluatorSupportsProteinAndProgressRatios() {
+        let summary = DailySummary(date: Date())
+        summary.stepsCount = 5_000
+        let breakfast = Meal(title: "Breakfast", date: Date())
+        breakfast.addFoodItem(FoodItem(name: "Chicken", weight: 300, calories: 480, protein: 145, fats: 8, carbs: 0))
+        summary.addMeal(breakfast)
+        summary.addBeverage(Beverage(name: "Water", icon: "drop.fill", colorHex: "#38BDF8", caloriesPerGlass: 0, volumeMl: 1250))
+
+        XCTAssertTrue(DailyXPQuestsEvaluator.isQuestSatisfied(.protein, summary: summary, proteinGoalGrams: 150))
+        XCTAssertFalse(DailyXPQuestsEvaluator.isQuestSatisfied(.protein, summary: summary, proteinGoalGrams: 200))
+
+        let stepsProgress = DailyXPQuestsEvaluator.progress(for: .steps, summary: summary)
+        XCTAssertEqual(stepsProgress.ratio, 0.5, accuracy: 0.01)
+
+        let waterProgress = DailyXPQuestsEvaluator.progress(for: .water, summary: summary, waterGoalLiters: 2.5)
+        XCTAssertEqual(waterProgress.ratio, 0.5, accuracy: 0.01)
+    }
+
+    func testExpandedAchievementsCatalogIntegrityAndDynamicUnlocks() {
+        XCTAssertGreaterThanOrEqual(Achievement.all.count, 18)
+        let ids = Achievement.all.map(\.id)
+        XCTAssertEqual(Set(ids).count, ids.count, "Achievement IDs must be unique")
+        for legacyID in ["first_log", "streak_3", "streak_7", "water_pro"] {
+            XCTAssertTrue(ids.contains(legacyID), "Missing legacy achievement \(legacyID)")
+        }
+        for item in Achievement.all {
+            XCTAssertNotNil(UIImage(systemName: item.icon), "Invalid SF Symbol '\(item.icon)' for achievement \(item.id)")
+            XCTAssertGreaterThan(item.xpReward, 0)
+        }
+
+        let user = User(name: "Test", weight: 75, height: 175, age: 25, gender: "Male")
+        user.targetProtein = 120
+        user.dailyCaloriesGoal = 2000
+        user.totalXP = 2500
+        user.level = 5
+
+        let today = Calendar.current.startOfDay(for: Date())
+        let summary = DailySummary(date: today)
+        summary.activeCaloriesBurned = 450
+        let b = Meal(title: "Breakfast", date: today)
+        b.addFoodItem(FoodItem(name: "Oats", weight: 100, calories: 650, protein: 40, fats: 15, carbs: 80, fiber: 12))
+        let l = Meal(title: "Lunch", date: today)
+        l.addFoodItem(FoodItem(name: "Salmon", weight: 200, calories: 700, protein: 45, fats: 20, carbs: 50, fiber: 8))
+        let d = Meal(title: "Dinner", date: today)
+        d.addFoodItem(FoodItem(name: "Beef", weight: 200, calories: 650, protein: 45, fats: 18, carbs: 45, fiber: 8))
+        summary.addMeal(b)
+        summary.addMeal(l)
+        summary.addMeal(d)
+        summary.addBeverage(Beverage(name: "Water", icon: "drop.fill", colorHex: "#38BDF8", caloriesPerGlass: 0, volumeMl: 2500))
+
+        NutritionMath.syncStreakAndAchievements(for: user, summaries: [summary], referenceDate: today)
+
+        for expected in ["first_log", "full_day_logger", "protein_hit", "balanced_macro", "micro_master", "water_starter", "water_pro", "early_bird", "active_burner", "xp_master"] {
+            XCTAssertTrue(user.unlockedAchievements.contains(expected), "Expected achievement \(expected) to unlock")
+        }
+
+        let streak14 = Achievement.all.first { $0.id == "streak_14" }!
+        let progress = NutritionMath.achievementProgress(for: streak14, user: user, summaries: [summary])
+        XCTAssertEqual(progress.target, 14)
+        XCTAssertEqual(progress.current, 1)
     }
 
     func testCriticalNonEnglishStringsAreTranslatedInAllFiveLocales() throws {

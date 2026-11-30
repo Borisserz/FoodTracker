@@ -24,9 +24,11 @@ struct ProfileWrapperView: View {
 
 struct ProfileView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(DIContainer.self) private var di
     @Environment(ThemeManager.self) private var themeManager
     @Bindable var user: User
+    @Query(sort: \DailySummary.date, order: .reverse) private var summaries: [DailySummary]
 
     @State private var viewModel: ProfileViewModel?
     @AppStorage("useMetricSystem") private var useMetricSystem = true
@@ -34,6 +36,11 @@ struct ProfileView: View {
     @State private var showingEditProfile = false
     @State private var showingNutritionSettings = false
     @State private var showingSettings = false
+    @State private var selectedVaultAchievement: Achievement? = nil
+
+    private var isVaultPresented: Bool {
+        selectedVaultAchievement != nil
+    }
 
     var body: some View {
         ZStack {
@@ -125,7 +132,7 @@ struct ProfileView: View {
                             // Integrated XP Level Bar (no nested card)
                             VStack(spacing: 7) {
                                 HStack {
-                                    Text("LVL \(user.level)")
+                                    Text(String(format: String(localized: "LVL %lld"), user.level))
                                         .font(.system(size: 11, weight: .black, design: .monospaced))
                                         .foregroundStyle(EditorialPalette.warmAmber)
                                     Spacer()
@@ -133,7 +140,7 @@ struct ProfileView: View {
                                         .font(.system(size: 11.5, weight: .bold, design: .monospaced))
                                         .foregroundStyle(EditorialPalette.oat.opacity(0.85))
                                     Spacer()
-                                    Text("LVL \(user.level + 1)")
+                                    Text(String(format: String(localized: "LVL %lld"), user.level + 1))
                                         .font(.system(size: 11, weight: .bold, design: .monospaced))
                                         .foregroundStyle(EditorialPalette.oat.opacity(0.45))
                                 }
@@ -239,7 +246,11 @@ struct ProfileView: View {
 
                     StreakCardView(streak: viewModel?.currentStreak ?? 0)
 
-                    NutritionAchievementsCarousel(user: user)
+                    NutritionAchievementsCarousel(user: user) { tappedAchievement in
+                        withAnimation(.spring(response: 0.45, dampingFraction: 0.84)) {
+                            selectedVaultAchievement = tappedAchievement
+                        }
+                    }
 
                     NutritionMethodologyDisclaimerView(citations: [.bmi, .bmrAndTdee], compact: true)
                 }
@@ -247,9 +258,36 @@ struct ProfileView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 40)
             }
+            .scaleEffect(isVaultPresented ? (reduceMotion ? 0.96 : 0.86) : 1.0)
+            .rotation3DEffect(
+                .degrees(isVaultPresented && !reduceMotion ? 5.5 : 0),
+                axis: (x: 1, y: 0, z: 0),
+                perspective: 0.65
+            )
+            .blur(radius: isVaultPresented ? 10 : 0)
+            .opacity(isVaultPresented ? 0.35 : 1.0)
+            .allowsHitTesting(!isVaultPresented)
+            .animation(.spring(response: 0.46, dampingFraction: 0.84), value: isVaultPresented)
+
+            if let vaultAchievement = selectedVaultAchievement {
+                AchievementsVaultOverlay(
+                    user: user,
+                    summaries: summaries,
+                    initialAchievement: vaultAchievement,
+                    onDismiss: {
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.85)) {
+                            selectedVaultAchievement = nil
+                        }
+                    }
+                )
+                .zIndex(50)
+                .transition(.opacity)
+            }
         }
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(isVaultPresented ? .hidden : .visible, for: .navigationBar)
+        .toolbar(isVaultPresented ? .hidden : .visible, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button(action: { showingSettings = true }) {
@@ -274,6 +312,7 @@ struct ProfileView: View {
         }
         .onAppear {
             NutritionProgressManager(user: user).syncLevel()
+            NutritionMath.syncStreakAndAchievements(for: user, summaries: summaries)
             if viewModel == nil {
                 viewModel = di.makeProfileViewModel()
             }
@@ -295,11 +334,18 @@ struct EditProfileSheet: View {
     @State private var gender: String
     @State private var activityMultiplier: Double
 
-    private let activityOptions: [(label: String, value: Double)] = [
-        ("Sedentary", 1.2),
-        ("Light", 1.375),
-        ("Moderate", 1.55),
-        ("Active", 1.725)
+    private struct ActivityOption: Identifiable {
+        let id: Double
+        let label: String
+        let subtitle: String
+        let icon: String
+    }
+
+    private let activityOptions: [ActivityOption] = [
+        ActivityOption(id: 1.2, label: "Sedentary", subtitle: "Desk job, minimal movement", icon: "chair.lounge.fill"),
+        ActivityOption(id: 1.375, label: "Light", subtitle: "1–2 light sessions / week", icon: "figure.walk"),
+        ActivityOption(id: 1.55, label: "Moderate", subtitle: "3–5 workouts / week", icon: "figure.run"),
+        ActivityOption(id: 1.725, label: "Active", subtitle: "Daily intense training", icon: "flame.fill")
     ]
 
     init(user: User) {
@@ -314,56 +360,466 @@ struct EditProfileSheet: View {
         _activityMultiplier = State(initialValue: user.activityMultiplier > 0 ? closest : 1.375)
     }
 
+    private var previewCaloriesGoal: Int {
+        let rawBMR: Double
+        if gender == "Female" {
+            rawBMR = (10 * weight) + (6.25 * height) - (Double(age) * 5) - 161
+        } else {
+            rawBMR = (10 * weight) + (6.25 * height) - (Double(age) * 5) + 5
+        }
+        let bmr = max(800.0, rawBMR)
+        let tdee = bmr * max(1.0, activityMultiplier)
+        switch user.weightGoalType {
+        case "lose": return max(1200, Int(tdee - 450))
+        case "gain": return Int(tdee + 350)
+        default: return max(1200, Int(tdee))
+        }
+    }
+
+    private var previewBMI: Double {
+        let hM = max(height / 100.0, 0.5)
+        return weight / (hM * hM)
+    }
+
+    private var previewBMICategory: (label: String, color: Color) {
+        switch previewBMI {
+        case ..<18.5: return (String(localized: "Underweight"), .blue)
+        case 18.5..<25.0: return (String(localized: "Normal"), EditorialPalette.emerald)
+        case 25.0..<30.0: return (String(localized: "Overweight"), EditorialPalette.warmAmber)
+        default: return (String(localized: "Obese"), Color.themePink)
+        }
+    }
+
+    private var avatarInitial: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "A" : String(trimmed.prefix(1)).uppercased()
+    }
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Personal Details") {
-                    HStack {
-                        Text("Name")
-                        Spacer()
-                        TextField("Name", text: $name).multilineTextAlignment(.trailing).foregroundColor(.gray)
-                    }
-                    Picker("Biological Sex", selection: $gender) {
-                        Text("Male").tag("Male")
-                        Text("Female").tag("Female")
-                    }
-                    Stepper("Age: \(age) years", value: $age, in: 10...100)
-                }
+            ZStack {
+                Color.themeBg.ignoresSafeArea()
 
-                Section {
-                    Stepper(
-                        "Height: \(NutritionMath.displayHeight(height, useMetric: useMetricSystem)) \(NutritionMath.heightUnit(useMetric: useMetricSystem))",
-                        value: $height.heightDisplayBinding(useMetric: useMetricSystem),
-                        in: useMetricSystem ? 100...250 : 39...98
-                    )
-                    Stepper(
-                        "Weight: \(NutritionMath.formattedWeight(weight, useMetric: useMetricSystem))",
-                        value: $weight.weightDisplayBinding(useMetric: useMetricSystem),
-                        in: useMetricSystem ? 30...250 : 66...550,
-                        step: useMetricSystem ? 0.1 : 0.5
-                    )
-                    Picker("Activity Level", selection: $activityMultiplier) {
-                        ForEach(activityOptions, id: \.value) { option in
-                            Text(String(localized: String.LocalizationValue(option.label))).tag(option.value)
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 18) {
+                        // Live Editorial Obsidian Identity & Goal Preview Card
+                        EditorialDarkCard(cornerRadius: 26, borderColor: EditorialPalette.cardBorderDarkFocused, padding: 18) {
+                            VStack(spacing: 16) {
+                                HStack(spacing: 14) {
+                                    ZStack {
+                                        Circle()
+                                            .fill(
+                                                LinearGradient(
+                                                    colors: [EditorialPalette.warmAmber.opacity(0.32), EditorialPalette.emerald.opacity(0.24)],
+                                                    startPoint: .topLeading,
+                                                    endPoint: .bottomTrailing
+                                                )
+                                            )
+                                            .frame(width: 54, height: 54)
+                                        Circle()
+                                            .strokeBorder(EditorialPalette.oat.opacity(0.22), lineWidth: 1.2)
+                                            .frame(width: 54, height: 54)
+                                        Text(avatarInitial)
+                                            .font(.system(size: 22, weight: .heavy, design: .rounded))
+                                            .foregroundStyle(EditorialPalette.oat)
+                                    }
+
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? String(localized: "Athlete") : name)
+                                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                                            .foregroundStyle(EditorialPalette.oat)
+                                            .lineLimit(1)
+
+                                        HStack(spacing: 6) {
+                                            Text(String(localized: String.LocalizationValue(gender)))
+                                                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                                .foregroundStyle(EditorialPalette.oat.opacity(0.68))
+                                            Text("•")
+                                                .foregroundStyle(EditorialPalette.oat.opacity(0.4))
+                                            Text(String(format: String(localized: "%lld yrs"), age))
+                                                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                                .foregroundStyle(EditorialPalette.oat.opacity(0.68))
+                                        }
+                                    }
+
+                                    Spacer()
+                                }
+
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(String(localized: "RECOMMENDED BUDGET"))
+                                            .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                                            .foregroundStyle(EditorialPalette.oat.opacity(0.55))
+                                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                            Text("\(previewCaloriesGoal)")
+                                                .font(.system(size: 24, weight: .heavy, design: .rounded))
+                                                .monospacedDigit()
+                                                .contentTransition(.numericText())
+                                                .foregroundStyle(EditorialPalette.oat)
+                                            Text("kcal")
+                                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                                .foregroundStyle(EditorialPalette.warmAmber)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(12)
+                                    .background(EditorialPalette.chipDark)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("BMI")
+                                            .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                                            .foregroundStyle(EditorialPalette.oat.opacity(0.55))
+                                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                            Text(String(format: "%.1f", previewBMI))
+                                                .font(.system(size: 24, weight: .heavy, design: .rounded))
+                                                .monospacedDigit()
+                                                .contentTransition(.numericText())
+                                                .foregroundStyle(EditorialPalette.oat)
+                                            Text(previewBMICategory.label)
+                                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                                .foregroundStyle(previewBMICategory.color)
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(12)
+                                    .background(EditorialPalette.chipDark)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                }
+                            }
                         }
+
+                        // Personal Details Card
+                        editorialSectionCard(title: String(localized: "Personal Details"), icon: "person.text.rectangle") {
+                            VStack(spacing: 14) {
+                                // Name input
+                                HStack(spacing: 10) {
+                                    Image(systemName: "person.fill")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(EditorialPalette.inkSecondary)
+                                        .frame(width: 24)
+
+                                    TextField(String(localized: "Your Name"), text: $name)
+                                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(EditorialPalette.inkPrimary)
+                                        .textInputAutocapitalization(.words)
+
+                                    if !name.isEmpty {
+                                        Button {
+                                            name = ""
+                                        } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.system(size: 15))
+                                                .foregroundStyle(Color.secondary.opacity(0.5))
+                                        }
+                                    }
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 12)
+                                .background(Color.themeBg)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                                // Biological Sex segmented pills
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text(String(localized: "Biological Sex"))
+                                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                                        .foregroundStyle(EditorialPalette.inkSecondary)
+
+                                    HStack(spacing: 10) {
+                                        sexOptionButton(tag: "Male", label: String(localized: "Male"), icon: "figure.stand")
+                                        sexOptionButton(tag: "Female", label: String(localized: "Female"), icon: "figure.stand.dress")
+                                    }
+                                }
+
+                                // Age slider + +/- stepper pills
+                                metricControlRow(
+                                    title: String(localized: "Age"),
+                                    valueText: "\(age)",
+                                    unitText: String(localized: "yrs"),
+                                    onDecrement: {
+                                        if age > 10 {
+                                            HapticManager.shared.selection()
+                                            age -= 1
+                                        }
+                                    },
+                                    onIncrement: {
+                                        if age < 100 {
+                                            HapticManager.shared.selection()
+                                            age += 1
+                                        }
+                                    },
+                                    slider: {
+                                        Slider(
+                                            value: Binding(
+                                                get: { Double(age) },
+                                                set: { age = Int($0.rounded()) }
+                                            ),
+                                            in: 10...100,
+                                            step: 1
+                                        )
+                                        .tint(EditorialPalette.inkPrimary)
+                                    }
+                                )
+                            }
+                        }
+
+                        // Body Metrics Card
+                        editorialSectionCard(title: String(localized: "Body Metrics"), icon: "ruler.fill") {
+                            VStack(spacing: 16) {
+                                let displayHeightValue = NutritionMath.displayHeight(height, useMetric: useMetricSystem)
+                                let heightUnit = NutritionMath.heightUnit(useMetric: useMetricSystem)
+                                metricControlRow(
+                                    title: String(localized: "Height"),
+                                    valueText: useMetricSystem ? "\(displayHeightValue)" : NutritionMath.formattedHeight(cm: height, useMetric: false),
+                                    unitText: useMetricSystem ? heightUnit : "",
+                                    onDecrement: {
+                                        HapticManager.shared.selection()
+                                        let minVal = useMetricSystem ? 100.0 : 100.0
+                                        height = max(minVal, height - (useMetricSystem ? 1.0 : 2.54))
+                                    },
+                                    onIncrement: {
+                                        HapticManager.shared.selection()
+                                        height = min(250.0, height + (useMetricSystem ? 1.0 : 2.54))
+                                    },
+                                    slider: {
+                                        Slider(value: $height, in: 100...250, step: 1)
+                                            .tint(EditorialPalette.emerald)
+                                    }
+                                )
+
+                                Divider().opacity(0.5)
+
+                                metricControlRow(
+                                    title: String(localized: "Weight"),
+                                    valueText: String(format: "%.1f", NutritionMath.displayWeight(weight, useMetric: useMetricSystem)),
+                                    unitText: NutritionMath.weightUnit(useMetric: useMetricSystem),
+                                    onDecrement: {
+                                        HapticManager.shared.selection()
+                                        let deltaKg = useMetricSystem ? 0.5 : (0.5 / 2.20462262)
+                                        weight = max(30.0, (weight - deltaKg).roundedToTenth)
+                                    },
+                                    onIncrement: {
+                                        HapticManager.shared.selection()
+                                        let deltaKg = useMetricSystem ? 0.5 : (0.5 / 2.20462262)
+                                        weight = min(250.0, (weight + deltaKg).roundedToTenth)
+                                    },
+                                    slider: {
+                                        Slider(value: $weight, in: 30...220, step: 0.5)
+                                            .tint(EditorialPalette.warmAmber)
+                                    }
+                                )
+                            }
+                        }
+
+                        // Activity Level 2x2 Tactile Cards
+                        editorialSectionCard(title: String(localized: "Activity Level"), icon: "flame.fill") {
+                            VStack(alignment: .leading, spacing: 12) {
+                                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                                    ForEach(activityOptions) { option in
+                                        let isSelected = abs(activityMultiplier - option.id) < 0.01
+                                        Button {
+                                            HapticManager.shared.selection()
+                                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                                activityMultiplier = option.id
+                                            }
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 6) {
+                                                HStack {
+                                                    Image(systemName: option.icon)
+                                                        .font(.system(size: 14, weight: .bold))
+                                                        .foregroundStyle(isSelected ? EditorialPalette.warmAmber : EditorialPalette.inkSecondary)
+                                                    Spacer()
+                                                    if isSelected {
+                                                        Image(systemName: "checkmark.circle.fill")
+                                                            .font(.system(size: 14, weight: .bold))
+                                                            .foregroundStyle(EditorialPalette.emerald)
+                                                    }
+                                                }
+                                                Text(String(localized: String.LocalizationValue(option.label)))
+                                                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                                                    .foregroundStyle(isSelected ? EditorialPalette.oat : EditorialPalette.inkPrimary)
+                                                Text(String(localized: String.LocalizationValue(option.subtitle)))
+                                                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                                                    .foregroundStyle(isSelected ? EditorialPalette.oat.opacity(0.68) : EditorialPalette.inkSecondary)
+                                                    .lineLimit(2)
+                                                    .fixedSize(horizontal: false, vertical: true)
+                                            }
+                                            .padding(12)
+                                            .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
+                                            .background(isSelected ? EditorialPalette.cardDark : Color.themeBg)
+                                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                    .strokeBorder(
+                                                        isSelected ? EditorialPalette.warmAmber.opacity(0.45) : EditorialPalette.hairlineLight,
+                                                        lineWidth: isSelected ? 1.2 : 0.75
+                                                    )
+                                            )
+                                        }
+                                        .buttonStyle(BounceButtonStyle())
+                                    }
+                                }
+
+                                Text("Updating these metrics will automatically recalculate your recommended daily calorie goal.")
+                                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                                    .foregroundStyle(EditorialPalette.inkSecondary)
+                            }
+                        }
+
+                        // Primary Save CTA
+                        Button {
+                            saveChanges()
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 16, weight: .bold))
+                                Text(String(localized: "Save Changes"))
+                                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                            }
+                            .foregroundStyle(EditorialPalette.oat)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                            .background(EditorialPalette.cardDark)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .shadow(color: Color.black.opacity(0.14), radius: 12, y: 6)
+                        }
+                        .buttonStyle(BounceButtonStyle())
+                        .padding(.top, 2)
                     }
-                } header: {
-                    Text("Body Metrics")
-                } footer: {
-                    Text("Updating these metrics will automatically recalculate your recommended daily calorie goal.")
+                    .padding(.horizontal, 18)
+                    .padding(.top, 10)
+                    .padding(.bottom, 32)
                 }
             }
             .navigationTitle("Edit Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .foregroundStyle(EditorialPalette.inkSecondary)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         saveChanges()
                         dismiss()
-                    }.bold().foregroundColor(.themePink)
+                    }
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(EditorialPalette.inkPrimary)
                 }
             }
+        }
+        .presentationCornerRadius(30)
+    }
+
+    @ViewBuilder
+    private func editorialSectionCard<Content: View>(
+        title: String,
+        icon: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(EditorialPalette.inkSecondary)
+                Text(title)
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(EditorialPalette.inkPrimary)
+            }
+
+            content()
+        }
+        .padding(16)
+        .background(Color.white.opacity(0.95))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75)
+        )
+        .shadow(color: Color.black.opacity(0.03), radius: 10, y: 4)
+    }
+
+    @ViewBuilder
+    private func sexOptionButton(tag: String, label: String, icon: String) -> some View {
+        let isSelected = gender == tag
+        Button {
+            HapticManager.shared.selection()
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                gender = tag
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .bold))
+                Text(label)
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+            }
+            .foregroundStyle(isSelected ? EditorialPalette.oat : EditorialPalette.inkPrimary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(isSelected ? EditorialPalette.cardDark : Color.themeBg)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(BounceButtonStyle())
+    }
+
+    @ViewBuilder
+    private func metricControlRow<SliderContent: View>(
+        title: String,
+        valueText: String,
+        unitText: String,
+        onDecrement: @escaping () -> Void,
+        onIncrement: @escaping () -> Void,
+        @ViewBuilder slider: () -> SliderContent
+    ) -> some View {
+        VStack(spacing: 8) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(EditorialPalette.inkSecondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(valueText)
+                            .font(.system(size: 22, weight: .heavy, design: .rounded))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .foregroundStyle(EditorialPalette.inkPrimary)
+                        if !unitText.isEmpty {
+                            Text(unitText)
+                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                .foregroundStyle(EditorialPalette.inkSecondary)
+                        }
+                    }
+                }
+
+                Spacer()
+
+                HStack(spacing: 8) {
+                    Button(action: onDecrement) {
+                        Image(systemName: "minus")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(EditorialPalette.inkPrimary)
+                            .frame(width: 36, height: 36)
+                            .background(Color.themeBg)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(BounceButtonStyle())
+
+                    Button(action: onIncrement) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(EditorialPalette.oat)
+                            .frame(width: 36, height: 36)
+                            .background(EditorialPalette.cardDark)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(BounceButtonStyle())
+                }
+            }
+
+            slider()
         }
     }
 
@@ -390,6 +846,12 @@ struct EditProfileSheet: View {
             try? context.save()
             WidgetReloader.reloadAll()
         }
+    }
+}
+
+private extension Double {
+    var roundedToTenth: Double {
+        (self * 10.0).rounded() / 10.0
     }
 }
 
