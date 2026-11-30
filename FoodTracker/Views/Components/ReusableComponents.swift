@@ -106,14 +106,6 @@ struct DynamicEnergyDashboard: View {
     @State private var burnedPage = 0
     @State private var netPage = 0
 
-    private var activePageBinding: Binding<Int> {
-        switch selectedTab {
-        case .eaten: return $eatenPage
-        case .burned: return $burnedPage
-        case .net: return $netPage
-        }
-    }
-
     private var currentSubPages: [String] {
         switch selectedTab {
         case .eaten:
@@ -140,16 +132,8 @@ struct DynamicEnergyDashboard: View {
         }
     }
 
-    private var activeAccentColor: Color {
-        switch selectedTab {
-        case .eaten: return .themePink
-        case .burned: return .themeOrange
-        case .net: return EditorialPalette.emerald
-        }
-    }
-
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
 
             HStack(spacing: 8) {
                 ForEach(EnergyTab.allCases, id: \.self) { tab in
@@ -170,14 +154,6 @@ struct DynamicEnergyDashboard: View {
                     }
                 }
             }
-            .padding(.horizontal, 20)
-
-            // Named sub-page selector strip so horizontal pages are immediately discoverable
-            EnergySubPageStrip(
-                titles: currentSubPages,
-                selection: activePageBinding,
-                accentColor: activeAccentColor
-            )
             .padding(.horizontal, 20)
 
             Group {
@@ -241,44 +217,6 @@ struct DynamicEnergyDashboard: View {
                 }
             }
             .animation(.easeInOut(duration: 0.3), value: selectedTab)
-        }
-    }
-}
-
-private struct EnergySubPageStrip: View {
-    let titles: [String]
-    @Binding var selection: Int
-    let accentColor: Color
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(Array(titles.enumerated()), id: \.offset) { idx, title in
-                let isSelected = selection == idx
-                Button {
-                    HapticManager.shared.impact(style: .light)
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) {
-                        selection = idx
-                    }
-                } label: {
-                    Text(title)
-                        .font(.system(size: 11.5, weight: isSelected ? .bold : .semibold, design: .rounded))
-                        .foregroundColor(isSelected ? .white : EditorialPalette.inkSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                        .padding(.horizontal, 6)
-                        .background(
-                            Capsule()
-                                .fill(isSelected ? EditorialPalette.inkPrimary : EditorialPalette.surfaceLight)
-                        )
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(isSelected ? accentColor.opacity(0.45) : EditorialPalette.hairlineLight, lineWidth: 0.75)
-                        )
-                }
-                .buttonStyle(.plain)
-            }
         }
     }
 }
