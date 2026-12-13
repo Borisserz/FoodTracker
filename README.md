@@ -15,6 +15,10 @@
     &nbsp;·&nbsp;
     <a href="https://github.com/Borisserz/WorkoutTracker">WorkoutTracker</a>
     &nbsp;·&nbsp;
+    <a href="https://github.com/Borisserz/rpg-fitness">FitRPG</a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/Borisserz/Yoga">Yoga Coach</a>
+    &nbsp;·&nbsp;
     <a href="https://borisserz.github.io/workouttracker-privacy/Privacy%20Policy%20-%20FoodTracker.html">Privacy Policy</a>
     &nbsp;·&nbsp;
     <a href="https://borisserz.github.io/workouttracker-privacy/Support%20-%20FoodTracker.html">Support</a>
@@ -115,7 +119,7 @@ FoodTracker (iOS 17.6+, SwiftUI / SwiftData)
 ├── Auth & Telemetry      Firebase Auth (Apple / Google / Anonymous), Firebase App Check (`App Attest` + `DeviceCheck`), Crashlytics
 └── Cloud Functions Proxy `foodAiProxy` · `foodSearchProxy` · `foodDeleteAccount` (`functions/index.js`)
         ├── Verified by   Firebase Auth ID Token + App Check + Keychain `X-Device-Install-ID` + rate-limit quotas
-        └── Routed to     OpenRouter (`google/*` & `recursive/*` with `data_collection: "deny"`, plus `$0` `particle-ai/particle-1:free` fallback) + FatSecret OAuth proxy
+        └── Routed to     OpenRouter (`deepseek/deepseek-v4-flash` text & `google/gemini-2.5-flash-lite` vision with Vertex AI fallback) + FatSecret OAuth proxy
 ```
 
 - **Apple HealthKit privacy:** HealthKit metrics are processed on-device and are **never** forwarded to third-party AI providers or advertising SDKs.
