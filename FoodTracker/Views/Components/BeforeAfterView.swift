@@ -171,10 +171,11 @@ struct BeforeAfterView: View {
             if beforeImage == nil { beforeImage = restored.before }
             if afterImage == nil { afterImage = restored.after }
             if analysisResult == nil { analysisResult = restored.analysis }
+            await Task.yield()
             didRestorePersisted = true
         }
         .onChange(of: beforeImage) { oldValue, newValue in
-            guard let newValue, oldValue !== newValue else { return }
+            guard didRestorePersisted, let newValue, oldValue !== newValue else { return }
             BeforeAfterStorage.clearAnalysis()
             Task.detached(priority: .userInitiated) {
                 BeforeAfterStorage.saveImage(newValue, slot: "before")
@@ -183,7 +184,7 @@ struct BeforeAfterView: View {
             analysisError = nil
         }
         .onChange(of: afterImage) { oldValue, newValue in
-            guard let newValue, oldValue !== newValue else { return }
+            guard didRestorePersisted, let newValue, oldValue !== newValue else { return }
             BeforeAfterStorage.clearAnalysis()
             Task.detached(priority: .userInitiated) {
                 BeforeAfterStorage.saveImage(newValue, slot: "after")
@@ -386,7 +387,7 @@ struct BeforeAfterView: View {
             }
             .contentShape(Rectangle())
             .gesture(
-                DragGesture(minimumDistance: 0)
+                DragGesture(minimumDistance: 8)
                     .onChanged { value in
                         isDragging = true
                         let newPos = value.location.x / max(width, 1)
@@ -396,7 +397,17 @@ struct BeforeAfterView: View {
                         isDragging = false
                     }
             )
-            .cornerRadius(16)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Before and after comparison")
+            .accessibilityValue("\(Int(sliderPosition * 100)) percent")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: sliderPosition = min(1.0, sliderPosition + 0.1)
+                case .decrement: sliderPosition = max(0.0, sliderPosition - 0.1)
+                @unknown default: break
+                }
+            }
         }
         .frame(height: 350)
         .animation(isDragging ? nil : .interactiveSpring, value: sliderPosition)

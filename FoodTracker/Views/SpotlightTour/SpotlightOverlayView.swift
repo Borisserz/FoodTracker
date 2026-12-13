@@ -402,6 +402,7 @@ private struct FloatingTourCard: View {
                         .font(.system(size: 17, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
 
                     Spacer()
 
@@ -411,8 +412,10 @@ private struct FloatingTourCard: View {
 
                     Button(action: onSkip) {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 17))
-                            .foregroundStyle(Color.white.opacity(0.5))
+                            .font(.system(size: 19))
+                            .foregroundStyle(Color.white.opacity(0.65))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("spotlight_skip_button")
                     .accessibilityLabel("Skip")

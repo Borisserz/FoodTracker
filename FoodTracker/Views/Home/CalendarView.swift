@@ -91,14 +91,14 @@ struct CalendarCarouselView: View {
                                     }
                                 }
                                 .frame(width: 56, height: 72)
-                                .background(isSelected ? Color.themePink : (isToday ? Color.themeYellow.opacity(0.2) : Color.white))
+                                .background(isSelected ? Color.themePink : (isToday ? Color.themeYellow.opacity(0.2) : Color(UIColor.secondarySystemGroupedBackground)))
                                 .foregroundColor(isSelected ? .white : .primary)
-                                .cornerRadius(16)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 16)
-                                        .stroke(isSelected ? Color.clear : Color.gray.opacity(0.1), lineWidth: 1)
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .stroke(isSelected ? Color.clear : Color.primary.opacity(0.08), lineWidth: 1)
                                 )
-                                .shadow(color: isSelected ? .themePink.opacity(0.4) : .black.opacity(0.02), radius: 8, y: 4)
+                                .shadow(color: isSelected ? .themePink.opacity(0.26) : .black.opacity(0.02), radius: 6, y: 3)
                             }
                             .buttonStyle(PlainButtonStyle())
                             .scaleEffect(isSelected ? 1.05 : 0.95)

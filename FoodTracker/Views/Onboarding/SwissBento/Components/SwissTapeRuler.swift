@@ -9,7 +9,7 @@ struct SwissTapeRuler: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dragOffset: CGFloat = 0.0
-    @State private var initialValueOnDrag: Int = 0
+    @State private var initialValueOnDrag: Int? = nil
 
     private let stepWidth: CGFloat = 15.0
 
@@ -87,27 +87,32 @@ struct SwissTapeRuler: View {
             }
             .contentShape(Rectangle())
             .gesture(
-                DragGesture()
+                DragGesture(minimumDistance: 8)
                     .onChanged { gesture in
-                        if initialValueOnDrag == 0 {
+                        let startVal: Int
+                        if let existing = initialValueOnDrag {
+                            startVal = existing
+                        } else {
                             initialValueOnDrag = value
+                            startVal = value
                         }
 
-                        let deltaSteps = Int(-gesture.translation.width / stepWidth)
-                        let targetValue = max(range.lowerBound, min(range.upperBound, initialValueOnDrag + deltaSteps))
+                        let rawTarget = startVal + Int(-gesture.translation.width / stepWidth)
+                        let targetValue = max(range.lowerBound, min(range.upperBound, rawTarget))
 
                         if targetValue != value {
                             value = targetValue
-                            let generator = UISelectionFeedbackGenerator()
-                            generator.prepare()
-                            generator.selectionChanged()
+                            HapticManager.shared.selection()
                         }
 
-                        let remainder = gesture.translation.width.truncatingRemainder(dividingBy: stepWidth)
-                        dragOffset = remainder
+                        if rawTarget <= range.lowerBound || rawTarget >= range.upperBound {
+                            dragOffset = 0
+                        } else {
+                            dragOffset = gesture.translation.width.truncatingRemainder(dividingBy: stepWidth)
+                        }
                     }
                     .onEnded { _ in
-                        initialValueOnDrag = 0
+                        initialValueOnDrag = nil
                         if reduceMotion {
                             dragOffset = 0
                         } else {
@@ -117,6 +122,25 @@ struct SwissTapeRuler: View {
                         }
                     }
             )
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(LocalizedStringKey(title)))
+        .accessibilityValue(Text("\(value) \(unit)"))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment:
+                if value < range.upperBound {
+                    value += 1
+                    HapticManager.shared.selection()
+                }
+            case .decrement:
+                if value > range.lowerBound {
+                    value -= 1
+                    HapticManager.shared.selection()
+                }
+            @unknown default:
+                break
+            }
         }
         .padding(14)
         .background(EditorialPalette.surfaceLight)

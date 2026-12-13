@@ -99,7 +99,7 @@ public struct ARFoodHUDOverlay: View {
                     .clipShape(Capsule())
                 }
                 .padding(.horizontal, 24)
-                .position(x: geo.size.width / 2, y: geo.size.height * 0.12)
+                .position(x: geo.size.width / 2, y: max(geo.safeAreaInsets.top + 80, geo.size.height * 0.165))
             }
         }
         .onAppear {

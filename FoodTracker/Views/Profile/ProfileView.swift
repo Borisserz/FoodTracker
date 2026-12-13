@@ -122,42 +122,29 @@ struct ProfileView: View {
                                 .buttonStyle(BounceButtonStyle())
                             }
 
-                            // Integrated XP Level Bar (no nested card)
-                            VStack(spacing: 7) {
-                                HStack {
-                                    Text("LVL \(user.level)")
-                                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                            // Clean Health Summary Strip (replaces RPG LVL/XP bar)
+                            HStack(spacing: 12) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "flame.fill")
+                                        .font(.system(size: 12, weight: .bold))
                                         .foregroundStyle(EditorialPalette.warmAmber)
-                                    Spacer()
-                                    Text("\(progressManager.currentXPInLevel) XP")
-                                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                                        .foregroundStyle(EditorialPalette.oat.opacity(0.85))
-                                    Spacer()
-                                    Text("LVL \(user.level + 1)")
-                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                        .foregroundStyle(EditorialPalette.oat.opacity(0.45))
+                                    Text("\(user.streakDays) day streak")
+                                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                                        .monospacedDigit()
+                                        .foregroundStyle(EditorialPalette.oat)
                                 }
-
-                                GeometryReader { geo in
-                                    ZStack(alignment: .leading) {
-                                        Capsule()
-                                            .fill(EditorialPalette.oat.opacity(0.12))
-                                            .frame(height: 7)
-
-                                        Capsule()
-                                            .fill(
-                                                LinearGradient(
-                                                    colors: [EditorialPalette.warmAmber, EditorialPalette.emerald],
-                                                    startPoint: .leading,
-                                                    endPoint: .trailing
-                                                )
-                                            )
-                                            .frame(width: max(10, geo.size.width * CGFloat(progressManager.progressPercentage)), height: 7)
-                                    }
+                                Spacer()
+                                HStack(spacing: 6) {
+                                    Image(systemName: "target")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundStyle(EditorialPalette.emerald)
+                                    Text("\(user.dailyCaloriesGoal) kcal / day")
+                                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                                        .monospacedDigit()
+                                        .foregroundStyle(EditorialPalette.oat.opacity(0.88))
                                 }
-                                .frame(height: 7)
                             }
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, 14)
                             .padding(.vertical, 10)
                             .background(EditorialPalette.chipDark)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -331,17 +318,34 @@ struct EditProfileSheet: View {
                 }
 
                 Section {
-                    Stepper(
-                        "Height: \(NutritionMath.displayHeight(height, useMetric: useMetricSystem)) \(NutritionMath.heightUnit(useMetric: useMetricSystem))",
-                        value: $height.heightDisplayBinding(useMetric: useMetricSystem),
-                        in: useMetricSystem ? 100...250 : 39...98
-                    )
-                    Stepper(
-                        "Weight: \(NutritionMath.formattedWeight(weight, useMetric: useMetricSystem))",
-                        value: $weight.weightDisplayBinding(useMetric: useMetricSystem),
-                        in: useMetricSystem ? 30...250 : 66...550,
-                        step: useMetricSystem ? 0.1 : 0.5
-                    )
+                    HStack {
+                        Text("Height (\(NutritionMath.heightUnit(useMetric: useMetricSystem)))")
+                        Spacer()
+                        TextField(
+                            NutritionMath.heightUnit(useMetric: useMetricSystem),
+                            value: $height.heightDisplayBinding(useMetric: useMetricSystem),
+                            format: .number.precision(.fractionLength(0))
+                        )
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .monospacedDigit()
+                        .foregroundStyle(EditorialPalette.forest)
+                        .frame(width: 72)
+                    }
+                    HStack {
+                        Text("Weight (\(NutritionMath.weightUnit(useMetric: useMetricSystem)))")
+                        Spacer()
+                        TextField(
+                            NutritionMath.weightUnit(useMetric: useMetricSystem),
+                            value: $weight.weightDisplayBinding(useMetric: useMetricSystem),
+                            format: .number.precision(.fractionLength(0...1))
+                        )
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .monospacedDigit()
+                        .foregroundStyle(EditorialPalette.forest)
+                        .frame(width: 72)
+                    }
                     Picker("Activity Level", selection: $activityMultiplier) {
                         ForEach(activityOptions, id: \.value) { option in
                             Text(String(localized: String.LocalizationValue(option.label))).tag(option.value)
@@ -1531,11 +1535,20 @@ struct AppleHealthSettingsView: View {
 
     private func toggleHealthKit() {
         HapticManager.shared.impact(style: .medium)
-        user.isHealthKitEnabled.toggle()
         if user.isHealthKitEnabled {
-            Task { try? await HealthKitManager.shared.requestAuthorization() }
+            user.isHealthKitEnabled = false
+            try? context.save()
+        } else {
+            Task { @MainActor in
+                do {
+                    try await HealthKitManager.shared.requestAuthorization()
+                    user.isHealthKitEnabled = HealthKitManager.shared.isAuthorized
+                } catch {
+                    user.isHealthKitEnabled = false
+                }
+                try? context.save()
+            }
         }
-        try? context.save()
     }
 }
 

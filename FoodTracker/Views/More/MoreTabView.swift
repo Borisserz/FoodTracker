@@ -169,15 +169,8 @@ struct MoreTabView: View {
                         fridgeToRecipeSection
 
                         // 8. Visual Transformation Progress (Before/After)
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Visual Progress")
-                                .font(.system(size: 17, weight: .bold, design: .rounded))
-                                .foregroundColor(.primary)
-                                .padding(.horizontal)
-
-                            BeforeAfterView()
-                                .padding(.horizontal)
-                        }
+                        BeforeAfterView()
+                            .padding(.horizontal)
 
                         // 9. Connected Ecosystem & Profile Access
                         connectedEcosystemSection
@@ -205,8 +198,8 @@ struct MoreTabView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink(destination: ProfileWrapperView()) {
-                        Image(systemName: "gearshape.fill")
-                            .font(.system(size: 15, weight: .bold))
+                        Image(systemName: "person.crop.circle")
+                            .font(.system(size: 17, weight: .semibold))
                             .foregroundColor(.primary)
                     }
                     .accessibilityLabel("Profile & Settings")
@@ -490,50 +483,6 @@ struct MoreTabView: View {
                     performWithAIConsent { viewModel?.analyzeHydration(currentSummary: todaySummary) }
                 }
             }
-            .padding(.horizontal)
-
-            // 1-Tap Quick Hydration Strip
-            HStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    Image(systemName: "drop.fill")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(.drinkWater)
-                    Text(NutritionMath.formattedHydration(liters: todaySummary.totalPureWaterLiters, useMetric: useMetricSystem))
-                        .font(.system(size: 13, weight: .heavy, design: .monospaced))
-                        .foregroundColor(.primary)
-                    Text(String(localized: "today"))
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundColor(.secondary)
-                }
-
-                Spacer()
-
-                Button(action: {
-                    logQuickWaterGlass()
-                }) {
-                    let glassMl = Int(WorkoutSyncManager.standardWaterGlassMl(useMetric: useMetricSystem).rounded())
-                    HStack(spacing: 4) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 11, weight: .bold))
-                        Text(useMetricSystem ? "+\(glassMl) ml" : "+8 fl oz")
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
-                    }
-                    .foregroundColor(.drinkWater)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Color.drinkWater.opacity(0.14))
-                    .clipShape(Capsule())
-                }
-                .buttonStyle(HUDSpringScaleButtonStyle(reduceMotion: reduceMotion))
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(Color(UIColor.secondarySystemGroupedBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
-            )
             .padding(.horizontal)
         }
     }

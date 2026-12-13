@@ -45,34 +45,32 @@ struct EatenCaloriesRing: View {
                         .rotationEffect(.degrees(-90))
                 }
 
-                // Macro color segments (only drawn when non-zero)
+                // Macro color segments (canonical MacroPalette)
                 if cPortion > 0 {
                     Circle()
                         .trim(from: 0, to: min(animC, 1.0))
-                        .stroke(Color.drinkWater, style: StrokeStyle(lineWidth: 24, lineCap: .round))
+                        .stroke(Color.macroCarbs, style: StrokeStyle(lineWidth: 24, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                        .shadow(color: Color.drinkWater.opacity(0.4), radius: 8)
                 }
 
                 if fPortion > 0 {
                     Circle()
                         .trim(from: min(animC, 1.0), to: min(animF, 1.0))
-                        .stroke(Color.themeYellow, style: StrokeStyle(lineWidth: 24, lineCap: .round))
+                        .stroke(Color.macroFat, style: StrokeStyle(lineWidth: 24, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                        .shadow(color: Color.themeYellow.opacity(0.4), radius: 8)
                 }
 
                 if pPortion > 0 {
                     Circle()
                         .trim(from: min(animF, 1.0), to: min(animP, 1.0))
-                        .stroke(Color.themePeach, style: StrokeStyle(lineWidth: 24, lineCap: .round))
+                        .stroke(Color.macroProtein, style: StrokeStyle(lineWidth: 24, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                        .shadow(color: Color.themePeach.opacity(0.4), radius: 8)
                 }
 
                 VStack(spacing: 6) {
                     Text("\(consumed)")
                         .font(.system(size: 52, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(consumed > target ? .red : .primary)
                         .contentTransition(.numericText())
 
@@ -82,6 +80,7 @@ struct EatenCaloriesRing: View {
 
                     Text("Goal: \(target)")
                         .font(.system(size: 16, weight: .medium, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(.textGray)
                 }
                 .accessibilityElement(children: .combine)

@@ -210,10 +210,6 @@ struct HomeDashboardContentView: View {
                           DailyNoteCard(summary: currentSummary) {
                               showNoteSheet = true
                           }
-                          
-                          // All-Time Calories Tracked (Tactile Fridge Ledger Sticker)
-                          FridgeLedgerStickerView(totalCalories: allTimeCalories)
-                              .padding(.top, 8)
                       }
                       .padding(.bottom, 120) // Оставили место для плавающей кнопки
                   }
@@ -809,13 +805,13 @@ struct HeaderView: View {
 
         switch hour {
         case 5..<12:
-            return String(localized: "Good morning, \(name)! 🌅")
+            return String(localized: "Good morning, \(name)")
         case 12..<18:
-            return String(localized: "Good afternoon, \(name)! 🥗")
+            return String(localized: "Good afternoon, \(name)")
         case 18..<23:
-            return String(localized: "Good evening, \(name)! 🌙")
+            return String(localized: "Good evening, \(name)")
         default:
-            return String(localized: "Hello, \(name)! 🌌")
+            return String(localized: "Hello, \(name)")
         }
     }
 
@@ -873,32 +869,39 @@ struct HeaderView: View {
             }
             Spacer()
 
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Button(action: {
                     HapticManager.shared.impact(style: .medium)
                     onShareTap()
                 }) {
-                    Image(systemName: "square.and.arrow.up.circle.fill")
-                        .font(.system(size: 34))
-                        .foregroundStyle(
-                            LinearGradient(colors: [.themePink, .themeOrange], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        )
-                        .shadow(color: Color.themePink.opacity(0.25), radius: 5, y: 2)
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(EditorialPalette.inkPrimary)
+                        .frame(width: 38, height: 38)
+                        .background(EditorialPalette.surfaceLight)
+                        .clipShape(Circle())
+                        .overlay(Circle().strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(BounceButtonStyle())
+                .accessibilityLabel("Share daily summary")
 
                 Button(action: {
                     HapticManager.shared.impact(style: .medium)
                     onProfileTap()
                 }) {
-                    Image(systemName: "person.crop.circle.fill")
-                        .font(.system(size: 34))
-                        .foregroundStyle(
-                            LinearGradient(colors: [.themePink, .themeOrange], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        )
-                        .shadow(color: Color.themePink.opacity(0.25), radius: 5, y: 2)
+                    Image(systemName: "person.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(EditorialPalette.cardDark)
+                        .clipShape(Circle())
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(BounceButtonStyle())
+                .accessibilityLabel("Open profile")
             }
         }
         .padding(.horizontal)
@@ -911,41 +914,45 @@ struct InsightsWidget: View {
     let user: User?
 
     private var insightData: (message: String, icon: String, color: Color) {
-        let baseGoal = user?.dailyCaloriesGoal ?? 2400
+        let baseGoal = user?.dailyCaloriesGoal ?? 2000
         let remaining = (baseGoal + summary.activeCaloriesBurned) - summary.totalCalories
 
         if summary.totalCalories == 0 {
-            return (String(localized: "Good morning! Ready to crush your goals?"), "sun.max.fill", .themeDarkYellow)
+            return (String(localized: "Ready to log your first meal today?"), "sun.max.fill", EditorialPalette.warmAmber)
         } else if remaining < 0 {
-            return (String(localized: "Slightly over limit, but tomorrow is a new day!"), "exclamationmark.circle.fill", .red)
+            return (String(localized: "Slightly over limit, tomorrow is a fresh start."), "exclamationmark.circle.fill", .themeOrange)
         } else if summary.totalProtein < (user?.targetProtein ?? 150) * 0.3 && summary.totalCalories > 600 {
-            return (String(localized: "Great start! Try adding more protein to your next meal."), "bolt.fill", .themePeach)
+            return (String(localized: "Great start! Try adding more protein to your next meal."), "bolt.fill", EditorialPalette.emerald)
         } else if summary.totalPureWaterLiters < 1.0 && summary.totalCalories > 1000 {
-            return (String(localized: "Don't forget to drink water to stay hydrated!"), "drop.fill", .drinkWater)
+            return (String(localized: "Don't forget to drink water to stay hydrated."), "drop.fill", .drinkWater)
         } else {
-            return (String(localized: "You're on track! Keep up the great work."), "star.fill", .themePink)
+            return (String(localized: "You're on track! Keep up the great work."), "checkmark.seal.fill", EditorialPalette.forest)
         }
     }
 
     var body: some View {
         let data = insightData
-        HStack(spacing: 16) {
+        HStack(spacing: 14) {
             Image(systemName: data.icon)
-                .font(.title2)
-                .foregroundColor(data.color)
+                .font(.title3)
+                .foregroundStyle(data.color)
 
             Text(data.message)
                 .font(.subheadline)
                 .fontWeight(.medium)
-                .foregroundColor(.primary)
+                .foregroundStyle(.primary)
                 .lineLimit(2)
 
             Spacer()
         }
         .padding(16)
-        .background(Color.white)
-        .cornerRadius(20)
-        .shadow(color: Color.black.opacity(0.04), radius: 8, y: 4)
+        .background(Color(UIColor.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(0.03), radius: 6, y: 3)
         .padding(.horizontal)
     }
 }
@@ -2130,24 +2137,33 @@ struct DailyNoteCard: View {
 
                 if summary.dayNote.isEmpty && summary.dayMoodEmoji.isEmpty {
 
-                    HStack(spacing: 20) {
-                        Text("☀️").font(.system(size: 40))
+                    HStack(spacing: 14) {
+                        ZStack {
+                            Circle()
+                                .fill(EditorialPalette.warmAmber.opacity(0.14))
+                                .frame(width: 44, height: 44)
+                            Image(systemName: "sun.max.fill")
+                                .font(.system(size: 20, weight: .semibold))
+                                .foregroundStyle(EditorialPalette.warmAmber)
+                        }
 
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 3) {
                             Text("How was your day?")
                                 .font(.headline)
                                 .foregroundColor(.primary)
                             Text("Track your feelings & habits")
                                 .font(.subheadline)
-                                .foregroundColor(.gray)
+                                .foregroundColor(.secondary)
                         }
 
                         Spacer()
-                        Text("🌧️").font(.system(size: 30)).opacity(0.5)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.bold())
+                            .foregroundStyle(.tertiary)
                     }
-                    .padding()
-                    .background(Color.gray.opacity(0.05))
-                    .cornerRadius(20)
+                    .padding(14)
+                    .background(Color.primary.opacity(0.03))
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 } else {
 
                     HStack(alignment: .top, spacing: 16) {
@@ -2267,16 +2283,6 @@ struct DailyNoteSheet: View {
                                             } else {
                                                 draftMoodEmoji = mood.0
                                                 clearAIMoodStates()
-
-                                                let tappedMood = mood.0
-                                                Task {
-                                                    try? await Task.sleep(for: .milliseconds(250))
-                                                    await MainActor.run {
-                                                        if draftMoodEmoji == tappedMood {
-                                                            selectedMoodForAI = tappedMood
-                                                        }
-                                                    }
-                                                }
                                             }
                                         }
                                     }) {
@@ -2496,7 +2502,7 @@ struct DailyLogDetailView: View {
                             Spacer()
                             EditorialMetricChip(
                                 label: "Active",
-                                value: "\(summary.localActivityCalories) kcal",
+                                value: "\(summary.activeCaloriesBurned) kcal",
                                 accent: EditorialPalette.warmAmber
                             )
                             .frame(width: 112)

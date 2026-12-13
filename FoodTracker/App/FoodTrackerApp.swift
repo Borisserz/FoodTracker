@@ -299,7 +299,7 @@ struct ContentView: View {
                     .tag(0)
 
                 FoodsDashboardView()
-                    .tabItem { Label("Foods", systemImage: "leaf.arrow.circlepath") }
+                    .tabItem { Label("Explore", systemImage: "leaf.arrow.circlepath") }
                     .tag(1)
 
                 AIChefStudioView()

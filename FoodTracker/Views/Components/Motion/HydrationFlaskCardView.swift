@@ -100,24 +100,30 @@ struct HydrationFlaskCardView: View {
                     
                     Spacer()
                     
-                    // Main Fluid Readout in Center-Right
+                    // Main Fluid Readout in Center-Right (WCAG-safe adaptive contrast over water)
+                    let isOverWater = progress >= 0.32
                     VStack(alignment: .trailing, spacing: 2) {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             let displayedFluid = NutritionMath.displayFluid(waterLiters, useMetric: useMetricSystem)
                             Text(useMetricSystem ? String(format: "%.2f", displayedFluid) : String(format: "%.0f", displayedFluid))
                                 .font(.system(size: 34, weight: .heavy, design: .rounded))
-                                .foregroundStyle(Color.primary)
+                                .monospacedDigit()
+                                .foregroundStyle(isOverWater ? Color.white : Color.primary)
+                                .shadow(color: isOverWater ? Color.black.opacity(0.28) : .clear, radius: 3, y: 1)
                                 .contentTransition(.numericText(value: waterLiters))
                                 .accessibilityIdentifier("hydration_current_volume_label")
                             
                             Text(NutritionMath.fluidShortUnit(useMetric: useMetricSystem))
                                 .font(.system(size: 18, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color.drinkWater)
+                                .foregroundStyle(isOverWater ? Color.white.opacity(0.92) : Color.drinkWater)
+                                .shadow(color: isOverWater ? Color.black.opacity(0.25) : .clear, radius: 2, y: 1)
                         }
                         
                         Text("of \(NutritionMath.formattedHydration(liters: dailyGoalLiters, useMetric: useMetricSystem)) goal")
-                            .font(.system(size: 13, weight: .medium, design: .rounded))
-                            .foregroundStyle(Color.secondary)
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(isOverWater ? Color.white.opacity(0.88) : Color.secondary)
+                            .shadow(color: isOverWater ? Color.black.opacity(0.25) : .clear, radius: 2, y: 1)
                     }
                     .padding(.trailing, 24)
                     .padding(.bottom, 24)
@@ -277,7 +283,7 @@ private struct FlaskGlassContainer: View {
             GeometryReader { geo in
                 let width = geo.size.width
                 let height = geo.size.height
-                let fillHeight = height * CGFloat(max(0.04, min(0.96, fillRatio)))
+                let fillHeight = fillRatio <= 0.001 ? 0 : height * CGFloat(max(0.04, min(0.96, fillRatio)))
                 let baseWaterLevel = height - fillHeight
                 
                 ZStack {
@@ -329,18 +335,20 @@ private struct FlaskGlassContainer: View {
                         )
                     )
                     
-                    // Ascending Bubbles
-                    ForEach(bubbleStates.indices, id: \.self) { idx in
-                        let b = bubbleStates[idx]
-                        let bubbleY = baseWaterLevel + (fillHeight * CGFloat(b.yNorm)) - CGFloat(time * 24 * b.speed).truncatingRemainder(dividingBy: max(fillHeight, 1))
-                        
-                        Circle()
-                            .fill(Color.white.opacity(0.55))
-                            .frame(width: b.size, height: b.size)
-                            .position(
-                                x: width * CGFloat(b.xNorm) + sin(time * 3 + Double(idx)) * 5,
-                                y: max(baseWaterLevel + 6, bubbleY)
-                            )
+                    // Ascending Bubbles (only when flask contains water)
+                    if fillRatio > 0.02 {
+                        ForEach(bubbleStates.indices, id: \.self) { idx in
+                            let b = bubbleStates[idx]
+                            let bubbleY = baseWaterLevel + (fillHeight * CGFloat(b.yNorm)) - CGFloat(time * 24 * b.speed).truncatingRemainder(dividingBy: max(fillHeight, 1))
+                            
+                            Circle()
+                                .fill(Color.white.opacity(0.55))
+                                .frame(width: b.size, height: b.size)
+                                .position(
+                                    x: width * CGFloat(b.xNorm) + sin(time * 3 + Double(idx)) * 5,
+                                    y: max(baseWaterLevel + 6, bubbleY)
+                                )
+                        }
                     }
                     
                     // Glass Refraction & Specular Highlights

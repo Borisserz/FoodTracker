@@ -215,7 +215,9 @@ struct CreateRecipeView: View {
         )
 
         for item in ingredients {
-            modelContext.insert(item)
+            if item.modelContext == nil {
+                modelContext.insert(item)
+            }
         }
         modelContext.insert(newRecipe)
 
@@ -793,8 +795,6 @@ struct AddIngredientModalView: View {
             carbsRaw: carbs,
             useMetric: useMetricSystem
         )
-        context.insert(newFood)
-        try? context.save()
 
         onSave(newFood)
         dismiss()
@@ -1108,29 +1108,22 @@ struct RecipeDetailView: View {
             self._summaries = Query(filter: predicate)
         }
 
-        private func mealIcon(for type: String) -> String {
+        private func mealSymbol(for type: String) -> String {
             switch type {
-            case "Breakfast": return "🍳"
-            case "Lunch": return "🥗"
-            case "Dinner": return "🥩"
-            case "Snack": return "🍎"
-            default: return "🥘"
+            case "Breakfast": return "sunrise.fill"
+            case "Lunch": return "sun.max.fill"
+            case "Dinner": return "moon.stars.fill"
+            case "Snack": return "leaf.fill"
+            default: return "fork.knife"
             }
         }
 
         var body: some View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 24) {
-                    VStack(alignment: .center, spacing: 8) {
-                        Capsule()
-                            .fill(Color.gray.opacity(0.3))
-                            .frame(width: 40, height: 5)
-                            .padding(.top, 10)
-                        
-                        Text("Add to Meal")
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
-                            .padding(.top, 10)
-                    }
+                    Text("Add to Meal")
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .padding(.top, 20)
                     
                     VStack(spacing: 12) {
                         ForEach(meals, id: \.self) { meal in
@@ -1142,10 +1135,11 @@ struct RecipeDetailView: View {
                                 }
                             }) {
                                 HStack(spacing: 16) {
-                                    Text(mealIcon(for: meal))
-                                        .font(.system(size: 24))
+                                    Image(systemName: mealSymbol(for: meal))
+                                        .font(.system(size: 18, weight: .semibold))
+                                        .foregroundStyle(isSelected ? Color.white : EditorialPalette.forest)
                                         .frame(width: 44, height: 44)
-                                        .background(isSelected ? Color.white.opacity(0.25) : Color.themeBg)
+                                        .background(isSelected ? Color.white.opacity(0.22) : EditorialPalette.forest.opacity(0.10))
                                         .clipShape(Circle())
                                     
                                     Text(LocalizedStringKey(meal))
@@ -1162,7 +1156,7 @@ struct RecipeDetailView: View {
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 10)
                                 .frame(maxWidth: .infinity)
-                                .background(isSelected ? ThemeManager.shared.current.primaryGradient : LinearGradient(colors: [Color.white], startPoint: .top, endPoint: .bottom))
+                                .background(isSelected ? ThemeManager.shared.current.primaryGradient : LinearGradient(colors: [Color(UIColor.secondarySystemGroupedBackground)], startPoint: .top, endPoint: .bottom))
                                 .foregroundColor(isSelected ? .white : .primary)
                                 .cornerRadius(18)
                                 .overlay(

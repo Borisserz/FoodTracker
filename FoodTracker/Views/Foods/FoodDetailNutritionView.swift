@@ -9,6 +9,7 @@ struct FoodDetailNutritionView: View {
     var onAdd: (FoodItem) -> Void
 
     @State private var weight: Double
+    @State private var servingMultiplier: Double = 1.0
 
     init(food: FoodItem, mealTitle: String, isEditing: Bool = false, onAdd: @escaping (FoodItem) -> Void) {
         self.food = food
@@ -19,8 +20,10 @@ struct FoodDetailNutritionView: View {
     }
 
     private var scaled: ScaledNutritionValues {
-        NutritionMath.scaledValues(
-            baseWeight: food.weight,
+        let effectiveBaseWeight = food.weight > 0 ? food.weight : 100.0
+        let effectiveTargetWeight = food.weight > 0 ? weight : (100.0 * servingMultiplier)
+        return NutritionMath.scaledValues(
+            baseWeight: effectiveBaseWeight,
             baseCalories: food.calories,
             baseProtein: food.protein,
             baseFats: food.fats,
@@ -34,7 +37,7 @@ struct FoodDetailNutritionView: View {
             iron: food.iron,
             vitaminC: food.vitaminC,
             vitaminD: food.vitaminD,
-            targetWeight: weight
+            targetWeight: effectiveTargetWeight
         )
     }
 
@@ -69,14 +72,39 @@ struct FoodDetailNutritionView: View {
                             .padding(.horizontal, 20)
                     } else {
                         EditorialLightCard(cornerRadius: 20, padding: 18) {
-                            HStack {
-                                Text("Serving Size")
-                                    .font(.system(size: 15.5, weight: .bold, design: .rounded))
-                                    .foregroundStyle(EditorialPalette.inkSecondary)
-                                Spacer()
-                                Text("1 serving")
-                                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                                    .foregroundStyle(EditorialPalette.inkPrimary)
+                            VStack(alignment: .leading, spacing: 12) {
+                                HStack {
+                                    Text("Servings")
+                                        .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                                        .foregroundStyle(EditorialPalette.inkSecondary)
+                                    Spacer()
+                                    Text(servingMultiplier == 1.0 ? "1 serving" : "\(servingMultiplier.formatted(.number.precision(.fractionLength(0...1)))) servings")
+                                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                                        .monospacedDigit()
+                                        .foregroundStyle(EditorialPalette.inkPrimary)
+                                }
+
+                                HStack(spacing: 8) {
+                                    ForEach([0.5, 1.0, 1.5, 2.0, 3.0], id: \.self) { mult in
+                                        let isSelected = abs(servingMultiplier - mult) < 0.01
+                                        Button {
+                                            HapticManager.shared.selection()
+                                            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                                                servingMultiplier = mult
+                                            }
+                                        } label: {
+                                            Text("\(mult.formatted(.number.precision(.fractionLength(0...1))))×")
+                                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                                .monospacedDigit()
+                                                .frame(maxWidth: .infinity)
+                                                .frame(minHeight: 36)
+                                                .background(isSelected ? EditorialPalette.forest : Color.primary.opacity(0.05))
+                                                .foregroundStyle(isSelected ? Color.white : EditorialPalette.inkPrimary)
+                                                .clipShape(Capsule())
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
                             }
                         }
                         .padding(.horizontal, 20)

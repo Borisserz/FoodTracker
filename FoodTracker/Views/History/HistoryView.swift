@@ -43,13 +43,6 @@ struct FoodsDashboardView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 32) {
 
-                        if FastingManager.shared.isFasting {
-                            ActiveFastingCard()
-                                .padding(.horizontal)
-                                .padding(.top, 10)
-                                .transition(.move(edge: .top).combined(with: .opacity))
-                        }
-
                     // MARK: - 2x2 Bento Grid Culinary Hub Deck
                     let totalRecipes = dataLoader.recipes.count + customRecipes.count
                     let activeDietName = users.first?.activeDietPlan?.name
@@ -168,13 +161,14 @@ struct FoodsDashboardView: View {
                     }) {
                         ZStack {
                             Circle()
-                                .fill(Color.themePink.opacity(0.1))
+                                .fill(EditorialPalette.forest.opacity(0.12))
                                 .frame(width: 36, height: 36)
                             Image(systemName: "cart.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(.themePink)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(EditorialPalette.forest)
                         }
                     }
+                    .accessibilityLabel("Shopping list")
                 }
             }
             .navigationDestination(for: FoodsRoute.self) { route in

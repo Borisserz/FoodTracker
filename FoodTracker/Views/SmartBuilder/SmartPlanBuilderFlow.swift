@@ -63,13 +63,18 @@ struct SmartPlanBuilderFlow: View {
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
                         
-                        TabView(selection: $currentStep) {
-                            dietStepView.tag(0)
-                            calorieStepView.tag(1)
-                            complexityStepView.tag(2)
+                        Group {
+                            switch currentStep {
+                            case 0:
+                                dietStepView
+                            case 1:
+                                calorieStepView
+                            default:
+                                complexityStepView
+                            }
                         }
-                        .tabViewStyle(.page(indexDisplayMode: .never))
-                        .animation(.easeInOut(duration: 0.28), value: currentStep)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .animation(.easeInOut(duration: 0.25), value: currentStep)
                         
                         HStack(spacing: 12) {
                             if currentStep > 0 {
@@ -147,7 +152,7 @@ struct SmartPlanBuilderFlow: View {
             }
             .onAppear {
                 if let user = users.first, user.dailyCaloriesGoal > 0 {
-                    targetCalories = Double(user.dailyCaloriesGoal)
+                    targetCalories = min(max(Double(user.dailyCaloriesGoal), 1200), 4000)
                 }
             }
             .alert(

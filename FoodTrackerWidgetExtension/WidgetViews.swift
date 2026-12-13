@@ -366,7 +366,7 @@ struct MetabolicScoreWidgetView: View {
     }
 }
 
-// MARK: - Shopping List (Sticky Note) Widget
+// MARK: - Shopping List (Editorial Checklist) Widget
 struct ShoppingListWidgetView: View {
     @Environment(\.widgetFamily) private var family
     var entry: ShoppingListEntry
@@ -374,67 +374,70 @@ struct ShoppingListWidgetView: View {
     private var displayedItems: [(id: String, name: String, amount: String, isChecked: Bool)] {
         Array(entry.items.prefix(family == .systemSmall ? 3 : 6))
     }
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Header (Tape effect)
-            HStack {
+            HStack(spacing: 6) {
+                Image(systemName: "checklist")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Color(red: 0.11, green: 0.42, blue: 0.31))
+                    .widgetAccentable()
+                Text("Groceries")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
                 Spacer()
-                Rectangle()
-                    .fill(Color.white.opacity(0.4))
-                    .frame(width: 40, height: 12)
-                    .rotationEffect(.degrees(-2))
-                    .shadow(color: .black.opacity(0.1), radius: 1, y: 1)
-                Spacer()
+                if !entry.items.isEmpty {
+                    let remaining = entry.items.filter { !$0.isChecked }.count
+                    Text("\(remaining)")
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.primary.opacity(0.06))
+                        .clipShape(Capsule())
+                }
             }
-            .padding(.top, -10)
-            
-            Text("To Buy")
-                .font(.custom("Marker Felt", size: 20))
-                .foregroundColor(.black.opacity(0.8))
-                .padding(.bottom, 2)
-            
+
+            Divider()
+
             if entry.items.isEmpty {
                 Spacer()
-                Text("All done! 🎉")
-                    .font(.custom("Marker Felt", size: 16))
-                    .foregroundColor(.black.opacity(0.5))
-                    .frame(maxWidth: .infinity, alignment: .center)
+                VStack(spacing: 4) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(Color(red: 0.11, green: 0.42, blue: 0.31))
+                    Text("All items checked")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .center)
                 Spacer()
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(displayedItems, id: \.id) { item in
                         HStack(spacing: 8) {
                             Button(intent: ToggleShoppingItemIntent(itemID: item.id)) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 4)
-                                        .stroke(Color.black.opacity(0.5), lineWidth: 1.5)
-                                        .frame(width: 14, height: 14)
-                                    
-                                    if item.isChecked {
-                                        Image(systemName: "checkmark")
-                                            .font(.system(size: 10, weight: .bold))
-                                            .foregroundColor(.red)
-                                    }
-                                }
+                                Image(systemName: item.isChecked ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(item.isChecked ? Color(red: 0.11, green: 0.42, blue: 0.31) : .secondary)
                             }
                             .buttonStyle(.plain)
-                            
-                            HStack(spacing: 4) {
-                                Text(item.name)
-                                    .font(.custom("Marker Felt", size: 14))
-                                    .strikethrough(item.isChecked)
-                                    .foregroundColor(item.isChecked ? .black.opacity(0.4) : .black.opacity(0.8))
+
+                            Text(item.name)
+                                .font(.system(size: 13, weight: .medium, design: .rounded))
+                                .strikethrough(item.isChecked)
+                                .foregroundStyle(item.isChecked ? .secondary : .primary)
+                                .lineLimit(1)
+
+                            Spacer(minLength: 2)
+
+                            if !item.amount.isEmpty {
+                                Text(item.amount)
+                                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                                    .foregroundStyle(.secondary)
                                     .lineLimit(1)
-                                
-                                if !item.amount.isEmpty {
-                                    Text(item.amount)
-                                        .font(.custom("Marker Felt", size: 12))
-                                        .foregroundColor(.black.opacity(0.5))
-                                        .lineLimit(1)
-                                }
                             }
-                            Spacer()
                         }
                     }
                 }
@@ -442,17 +445,7 @@ struct ShoppingListWidgetView: View {
             }
         }
         .containerBackground(for: .widget) {
-            ZStack {
-                // Sticky Note Yellow background
-                Color(red: 1.0, green: 0.95, blue: 0.6)
-                
-                // Subtle paper texture / gradient
-                LinearGradient(
-                    colors: [Color.white.opacity(0.3), Color.clear, Color.black.opacity(0.05)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            }
+            Color(.systemBackground)
         }
         .widgetURL(URL(string: "foodtracker://shopping"))
     }

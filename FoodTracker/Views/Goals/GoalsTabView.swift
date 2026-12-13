@@ -545,21 +545,11 @@ struct AddWeightLogSheet: View {
         ZStack {
             Color.themeBg.ignoresSafeArea()
             
-            Circle()
-                .fill(themeManager.current.primaryAccent.opacity(0.1))
-                .frame(width: 250, height: 250)
-                .blur(radius: 50)
-                .offset(y: -120)
-            
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 24) {
-                    Capsule()
-                        .fill(Color.gray.opacity(0.3))
-                        .frame(width: 40, height: 5)
-                        .padding(.top, 10)
-                    
                     Text("Log Weight")
                         .font(.system(.title2, design: .rounded, weight: .bold))
+                        .padding(.top, 20)
                     
                     VStack(spacing: 20) {
                         HStack {
@@ -596,9 +586,10 @@ struct AddWeightLogSheet: View {
                                     .font(.system(.subheadline, design: .rounded, weight: .bold))
                                     .foregroundColor(themeManager.current.primaryAccent)
                                 Spacer()
-                                Text(NutritionMath.formattedWeight(200.0, useMetric: useMetricSystem))
+                                Text(NutritionMath.formattedWeight(250.0, useMetric: useMetricSystem))
                             }
                             .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .monospacedDigit()
                             .foregroundColor(.secondary)
                         }
                         
@@ -698,20 +689,10 @@ struct SetGoalSheet: View {
         ZStack {
             Color.themeBg.ignoresSafeArea()
             
-            Circle()
-                .fill(themeManager.current.primaryAccent.opacity(0.1))
-                .frame(width: 250, height: 250)
-                .blur(radius: 50)
-                .offset(y: -120)
-            
             VStack(spacing: 20) {
-                Capsule()
-                    .fill(Color.gray.opacity(0.3))
-                    .frame(width: 40, height: 5)
-                    .padding(.top, 10)
-                
                 Text("Set Your Goal")
                     .font(.system(.title2, design: .rounded, weight: .bold))
+                    .padding(.top, 20)
                 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 20) {
@@ -842,9 +823,10 @@ struct SetGoalSheet: View {
                                             .font(.system(.subheadline, design: .rounded, weight: .bold))
                                             .foregroundColor(themeManager.current.primaryAccent)
                                         Spacer()
-                                        Text(NutritionMath.formattedWeight(200.0, useMetric: useMetricSystem))
+                                        Text(NutritionMath.formattedWeight(250.0, useMetric: useMetricSystem))
                                     }
                                     .font(.system(size: 11, weight: .medium, design: .rounded))
+                                    .monospacedDigit()
                                     .foregroundColor(.secondary)
                                 }
                             }

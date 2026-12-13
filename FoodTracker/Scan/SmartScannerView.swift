@@ -178,19 +178,39 @@ struct SmartScannerView: View {
             VStack {
 
                 HStack {
+                    if (selectedMode == .mealAI || selectedMode == .menuAI)
+                        || (selectedMode == .barcode && !isBarcodePermissionDenied && (canUseDataScanner || canUseAVBarcodeFallback)) {
+                        Button(action: {
+                            HapticManager.shared.impact(style: .light)
+                            toggleFlashlight()
+                        }) {
+                            Image(systemName: isFlashlightOn ? "bolt.fill" : "bolt.slash.fill")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundColor(isFlashlightOn ? Color.themeYellow : .white)
+                                .frame(width: 44, height: 44)
+                                .background(Color.black.opacity(0.45))
+                                .clipShape(Circle())
+                        }
+                        .accessibilityLabel(isFlashlightOn ? "Turn off flash" : "Turn on flash")
+                    } else {
+                        Color.clear.frame(width: 44, height: 44)
+                    }
+
                     Spacer()
+
                     Button(action: { dismiss() }) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 20, weight: .bold))
+                            .font(.system(size: 18, weight: .bold))
                             .foregroundColor(.white)
                             .frame(width: 44, height: 44)
-                            .background(Color.black.opacity(0.4))
+                            .background(Color.black.opacity(0.45))
                             .clipShape(Circle())
                     }
+                    .accessibilityLabel("Close scanner")
                     .accessibilityIdentifier("scanner_close_button")
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 50)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
 
                 Spacer()
 
@@ -336,19 +356,20 @@ struct SmartScannerView: View {
                                 Spacer()
                                 Text("620 kcal")
                                     .font(.system(size: 13.5, weight: .heavy, design: .rounded))
+                                    .monospacedDigit()
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 4)
-                                    .background(Color.themePink)
+                                    .background(EditorialPalette.forest)
                                     .clipShape(Capsule())
                             }
                             HStack(spacing: 14) {
                                 Label("42g Protein", systemImage: "bolt.fill")
-                                    .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.50))
+                                    .foregroundStyle(EditorialPalette.emerald)
                                 Label("36g Carbs", systemImage: "leaf.fill")
-                                    .foregroundStyle(Color(red: 0.18, green: 0.90, blue: 0.62))
+                                    .foregroundStyle(Color.drinkWater)
                                 Label("26g Fats", systemImage: "drop.fill")
-                                    .foregroundStyle(Color(red: 1.0, green: 0.68, blue: 0.18))
+                                    .foregroundStyle(Color.themeYellow)
                                 Spacer()
                             }
                             .font(.system(size: 12.5, weight: .semibold, design: .rounded))
@@ -366,64 +387,68 @@ struct SmartScannerView: View {
                     #endif
                     ScannerModePicker(selectedMode: $selectedMode)
 
-                    HStack {
-                        FloatingActionButton(icon: "pencil") {
-                            HapticManager.shared.impact(style: .medium)
-                            onManualEntryRequest()
-                            dismiss()
+                    ZStack {
+                        // Symmetrical left & right wings so center shutter is mathematically locked at 50%
+                        HStack {
+                            if selectedMode == .mealAI || selectedMode == .menuAI {
+                                PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                                    Image(systemName: "photo.on.rectangle")
+                                        .font(.system(size: 19, weight: .semibold))
+                                        .foregroundColor(.white)
+                                        .frame(width: 52, height: 52)
+                                        .background(Color.black.opacity(0.48))
+                                        .clipShape(Circle())
+                                        .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                                }
+                                .disabled(isAnalyzingAI || menuResponse != nil)
+                                .accessibilityLabel("Choose photo from library")
+                            } else {
+                                Color.clear.frame(width: 52, height: 52)
+                            }
+
+                            Spacer()
+
+                            Button(action: {
+                                HapticManager.shared.impact(style: .medium)
+                                onManualEntryRequest()
+                                dismiss()
+                            }) {
+                                Image(systemName: "pencil")
+                                    .font(.system(size: 19, weight: .semibold))
+                                    .foregroundColor(.white)
+                                    .frame(width: 52, height: 52)
+                                    .background(Color.black.opacity(0.48))
+                                    .clipShape(Circle())
+                                    .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                            }
+                            .accessibilityLabel("Enter food manually")
                         }
 
-                        Spacer()
-
+                        // Dead-center shutter button aligned directly beneath the center "Meal AI" tab
                         if selectedMode == .mealAI || selectedMode == .menuAI {
                             Button(action: takePhoto) {
                                 ZStack {
                                     Circle()
-                                        .fill(selectedMode == .menuAI ? Color.blue : Color.themePink)
+                                        .stroke(Color.white, lineWidth: 3.5)
                                         .frame(width: 76, height: 76)
                                     Circle()
-                                        .stroke(Color.white, lineWidth: 3)
-                                        .frame(width: 66, height: 66)
+                                        .fill(selectedMode == .menuAI ? Color.drinkWater : Color(hex: 0xE5484D))
+                                        .frame(width: 64, height: 64)
                                 }
                                 .opacity(canCapturePhoto ? 1.0 : 0.45)
-                                .shadow(color: (selectedMode == .menuAI ? Color.blue : Color.themePink).opacity(0.4), radius: 10, y: 5)
+                                .shadow(color: Color.black.opacity(0.35), radius: 8, y: 4)
                             }
                             .disabled(!canCapturePhoto)
-                            .offset(y: -20)
+                            .accessibilityLabel("Capture photo")
                             .transition(.scale.combined(with: .opacity))
                         } else {
                             Color.clear.frame(width: 76, height: 76)
                         }
-
-                        Spacer()
-
-                        if selectedMode == .mealAI || selectedMode == .menuAI {
-                            HStack(spacing: 12) {
-                                PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                                    Image(systemName: "photo.on.rectangle")
-                                        .font(.system(size: 20, weight: .semibold))
-                                        .foregroundColor(.white)
-                                        .frame(width: 56, height: 56)
-                                        .background(Color.black.opacity(0.4))
-                                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                                }
-                                .disabled(isAnalyzingAI || menuResponse != nil)
-
-                                FloatingActionButton(icon: isFlashlightOn ? "bolt.fill" : "bolt.slash.fill") {
-                                    toggleFlashlight()
-                                }
-                            }
-                        } else if selectedMode == .barcode && !isBarcodePermissionDenied && (canUseDataScanner || canUseAVBarcodeFallback) {
-                            FloatingActionButton(icon: isFlashlightOn ? "bolt.fill" : "bolt.slash.fill") {
-                                toggleFlashlight()
-                            }
-                        } else {
-                            Color.clear.frame(width: 56, height: 56)
-                        }
                     }
-                    .padding(.horizontal, 24)
+                    .frame(height: 80)
+                    .padding(.horizontal, 36)
                 }
-                .padding(.bottom, 40)
+                .padding(.bottom, 32)
             }
 
             if showShutterFlash {
@@ -435,11 +460,11 @@ struct SmartScannerView: View {
                     Color.black.opacity(0.85).ignoresSafeArea()
                     VStack(spacing: 24) {
                         Image(systemName: "sparkles")
-                            .font(.system(size: 60))
-                            .foregroundStyle(LinearGradient(colors: [.themePink, .blue], startPoint: .top, endPoint: .bottom))
+                            .font(.system(size: 52, weight: .medium))
+                            .foregroundStyle(EditorialPalette.emerald)
                             .symbolEffect(.pulse, isActive: !reduceMotion)
 
-                        Text(selectedMode == .menuAI ? "AI is reading the menu...\nFinding the best options 🕵️‍♂️" : "AI is analyzing your meal...\nCalculating macros 🪄")
+                        Text(selectedMode == .menuAI ? "Reading menu...\nFinding balanced options" : "Analyzing your meal...\nEstimating calories and macros")
                             .font(.headline)
                             .foregroundColor(.white)
                             .multilineTextAlignment(.center)
@@ -479,6 +504,7 @@ struct SmartScannerView: View {
                 }
             }
         }
+        .preferredColorScheme(.dark)
         .onAppear {
             #if DEBUG
             if isShowcaseScannerDemo {

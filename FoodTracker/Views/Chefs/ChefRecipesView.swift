@@ -154,16 +154,15 @@ struct RecipesContainerView: View {
             .padding(.bottom, 16)
             .background(Color.themeBg)
 
-            TabView(selection: $selectedTab) {
-
-                 DiscoverTabView(path: $path, allRecipes: dataLoader.recipes, searchText: searchText)
-                     .tag(0)
-
-                 MyRecipesTabView(path: $path, customRecipes: customRecipes, allRecipes: dataLoader.recipes, searchText: searchText)
-                     .tag(1)
-             }
-             .tabViewStyle(.page(indexDisplayMode: .never))
-             .animation(.easeInOut, value: selectedTab)
+            Group {
+                if selectedTab == 0 {
+                    DiscoverTabView(path: $path, allRecipes: dataLoader.recipes, searchText: searchText)
+                } else {
+                    MyRecipesTabView(path: $path, customRecipes: customRecipes, allRecipes: dataLoader.recipes, searchText: searchText)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(.easeInOut(duration: 0.2), value: selectedTab)
          }
         .background(Color.themeBg.ignoresSafeArea())
         .navigationTitle("Recipes")
@@ -691,7 +690,7 @@ struct AdvancedRecipeFilterSheet: View {
         ("Ketogenic", "flame.fill", Color.red)
     ]
 
-    let meals = [("Breakfast", "cup.and.saucer.fill"), ("Lunch", "takeoutbag.and.cup.and.straw.fill"), ("Dinner", "fork.knife"), ("Snack", "apple.logo"), ("Smoothie", "drop.fill")]
+    let meals = [("Breakfast", "cup.and.saucer.fill"), ("Lunch", "takeoutbag.and.cup.and.straw.fill"), ("Dinner", "fork.knife"), ("Snack", "carrot.fill"), ("Smoothie", "drop.fill")]
     let prep = [("Quickly Prepared", "timer"), ("On the Go", "figure.walk"), ("Few Ingredients", "cart.fill"), ("Baking", "oven.fill"), ("Easy", "hand.thumbsup.fill")]
     var diets: [(String, String, Color)] { Self.dietFilterOptions }
 
@@ -947,6 +946,7 @@ struct PremiumRecipeDetailView: View {
     @State private var servings: Int
     @State private var showMealSheet = false
     @State private var showAICooking = false
+    @State private var addedToShoppingList = false
     @Environment(RecipeDataLoader.self) private var dataLoader
     init(recipe: PremiumRecipe) { self._recipe = State(initialValue: recipe); self._servings = State(initialValue: 1) }
 
@@ -1032,7 +1032,8 @@ struct PremiumRecipeDetailView: View {
                                                             Text("Ingredients").font(.title2).bold()
                                                             Spacer()
                                                             Button(action: {
-                                                                HapticManager.shared.impact(style: .heavy)
+                                                                guard !addedToShoppingList else { return }
+                                                                HapticManager.shared.notification(type: .success)
 
                                                                 ShoppingItem.insertDeduplicated(
                                                                     items: recipe.ingredients.map { (name: $0.name, amount: $0.amount) },
@@ -1041,17 +1042,22 @@ struct PremiumRecipeDetailView: View {
                                                                 )
                                                                 try? context.save()
                                                                 WidgetReloader.reloadAll()
-
+                                                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                                                    addedToShoppingList = true
+                                                                }
+                                                                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                                                                    withAnimation { addedToShoppingList = false }
+                                                                }
                                                             }) {
-                                                                HStack(spacing: 4) {
-                                                                    Image(systemName: "cart.badge.plus")
-                                                                    Text("Add to List")
+                                                                HStack(spacing: 5) {
+                                                                    Image(systemName: addedToShoppingList ? "checkmark.circle.fill" : "cart.badge.plus")
+                                                                    Text(addedToShoppingList ? "Added to List" : "Add to List")
                                                                 }
                                                                 .font(.caption.bold())
-                                                                .foregroundColor(.themePink)
+                                                                .foregroundColor(addedToShoppingList ? EditorialPalette.emerald : .themePink)
                                                                 .padding(.horizontal, 12)
                                                                 .padding(.vertical, 8)
-                                                                .background(Color.themePink.opacity(0.1))
+                                                                .background((addedToShoppingList ? EditorialPalette.emerald : Color.themePink).opacity(0.12))
                                                                 .clipShape(Capsule())
                                                             }
                                                         }

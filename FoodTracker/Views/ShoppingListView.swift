@@ -10,119 +10,132 @@ struct ShoppingListView: View {
 
     @State private var newItemName: String = ""
     @State private var newItemAmount: String = ""
+    @State private var showClearCompletedConfirm = false
 
     var activeItems: [ShoppingItem] { allItems.filter { !$0.isChecked } }
     var completedItems: [ShoppingItem] { allItems.filter { $0.isChecked } }
 
+    private var shareText: String {
+        let lines = activeItems.map { item in
+            item.amount.isEmpty ? "• \(item.name)" : "• \(item.name) (\(item.amount))"
+        }
+        return (["Shopping List"] + lines).joined(separator: "\n")
+    }
+
     var body: some View {
-        ZStack {
-            Color.themeBg.ignoresSafeArea()
-
-            VStack(spacing: 0) {
-
-                HStack(spacing: 10) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "plus.circle")
-                            .foregroundColor(.gray)
-                        TextField("Add an item (e.g. Milk)...", text: $newItemName)
-                            .onSubmit { addManualItem() }
-                        Divider().frame(height: 20)
-                        TextField("Qty", text: $newItemAmount)
-                            .frame(width: 68)
-                            .multilineTextAlignment(.trailing)
-                            .onSubmit { addManualItem() }
-                    }
-                    .padding(14)
-                    .background(Color.white)
-                    .cornerRadius(16)
-                    .shadow(color: Color.black.opacity(0.03), radius: 5, y: 2)
-
-                    Button(action: addManualItem) {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(.white)
-                            .frame(width: 46, height: 46)
-                            .background(newItemName.trimmingCharacters(in: .whitespaces).isEmpty ? Color.gray.opacity(0.3) : Color.themePink)
-                            .cornerRadius(14)
-                    }
-                    .disabled(newItemName.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .accessibilityLabel("Add Item")
+        VStack(spacing: 0) {
+            // Quick-add bar
+            HStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus.circle")
+                        .foregroundStyle(.secondary)
+                    TextField("Add an item (e.g. Milk)...", text: $newItemName)
+                        .submitLabel(.done)
+                        .onSubmit { addManualItem() }
+                    Divider().frame(height: 20)
+                    TextField("Qty", text: $newItemAmount)
+                        .frame(width: 64)
+                        .multilineTextAlignment(.trailing)
+                        .submitLabel(.done)
+                        .onSubmit { addManualItem() }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 16)
-                .padding(.bottom, 20)
+                .padding(12)
+                .background(Color(UIColor.secondarySystemGroupedBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
+                )
 
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 24) {
+                Button(action: addManualItem) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(
+                            newItemName.trimmingCharacters(in: .whitespaces).isEmpty
+                                ? Color.secondary.opacity(0.3)
+                                : EditorialPalette.forest
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .disabled(newItemName.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityLabel("Add Item")
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Color.themeBg)
 
-                        if allItems.isEmpty {
-                            EmptyStateView(
-                                imageName: "cart",
-                                title: "Your cart is empty",
-                                description: "Add items manually or export ingredients directly from recipes."
-                            )
-                            .padding(.top, 60)
-                        } else {
-
-                            if !activeItems.isEmpty {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    Text("To Buy (\(activeItems.count))")
-                                        .font(.headline)
-                                        .foregroundColor(.gray)
-                                        .padding(.horizontal, 24)
-
-                                    VStack(spacing: 0) {
-                                        ForEach(activeItems) { item in
-                                            ShoppingRowView(item: item, onToggle: { toggleCheck(for: item) }, onDelete: { deleteItem(item) })
-                                            if item.id != activeItems.last?.id {
-                                                Divider().padding(.leading, 56)
-                                            }
+            if allItems.isEmpty {
+                ContentUnavailableView(
+                    "Your Cart Is Empty",
+                    systemImage: "cart",
+                    description: Text("Add items manually or export ingredients directly from recipes.")
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.themeBg)
+            } else {
+                List {
+                    if !activeItems.isEmpty {
+                        Section("To Buy (\(activeItems.count))") {
+                            ForEach(activeItems) { item in
+                                ShoppingRowView(item: item, onToggle: { toggleCheck(for: item) })
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                        Button(role: .destructive) {
+                                            deleteItem(item)
+                                        } label: {
+                                            Label("Delete", systemImage: "trash")
                                         }
                                     }
-                                    .background(Color.white)
-                                    .cornerRadius(24)
-                                    .padding(.horizontal, 20)
-                                    .shadow(color: Color.black.opacity(0.02), radius: 8, y: 4)
-                                }
-                            }
-
-                            if !completedItems.isEmpty {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    HStack {
-                                        Text("Completed")
-                                            .font(.headline)
-                                            .foregroundColor(.gray)
-                                        Spacer()
-                                        Button("Clear All") { clearCompleted() }
-                                            .font(.caption.bold())
-                                            .foregroundColor(.red)
-                                    }
-                                    .padding(.horizontal, 24)
-
-                                    VStack(spacing: 0) {
-                                        ForEach(completedItems) { item in
-                                            ShoppingRowView(item: item, onToggle: { toggleCheck(for: item) }, onDelete: { deleteItem(item) })
-                                            if item.id != completedItems.last?.id {
-                                                Divider().padding(.leading, 56)
-                                            }
-                                        }
-                                    }
-                                    .background(Color.white)
-                                    .cornerRadius(24)
-                                    .padding(.horizontal, 20)
-                                    .shadow(color: Color.black.opacity(0.02), radius: 8, y: 4)
-                                    .opacity(0.7)
-                                }
                             }
                         }
                     }
-                    .padding(.bottom, 60)
+
+                    if !completedItems.isEmpty {
+                        Section {
+                            ForEach(completedItems) { item in
+                                ShoppingRowView(item: item, onToggle: { toggleCheck(for: item) })
+                                    .opacity(0.65)
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                        Button(role: .destructive) {
+                                            deleteItem(item)
+                                        } label: {
+                                            Label("Delete", systemImage: "trash")
+                                        }
+                                    }
+                            }
+                        } header: {
+                            HStack {
+                                Text("Completed (\(completedItems.count))")
+                                Spacer()
+                                Button("Clear All") {
+                                    showClearCompletedConfirm = true
+                                }
+                                .font(.caption.bold())
+                                .foregroundStyle(.red)
+                                .textCase(nil)
+                            }
+                        }
+                    }
                 }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(Color.themeBg)
+                .scrollDismissesKeyboard(.interactively)
             }
         }
+        .background(Color.themeBg.ignoresSafeArea())
         .navigationTitle("Shopping List")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if !activeItems.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: shareText) {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .accessibilityLabel("Share Shopping List")
+                }
+            }
             if showsDismissButton {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(String(localized: "Done")) {
@@ -131,6 +144,16 @@ struct ShoppingListView: View {
                     .fontWeight(.semibold)
                 }
             }
+        }
+        .confirmationDialog(
+            "Clear Completed Items?",
+            isPresented: $showClearCompletedConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Clear \(completedItems.count) Completed", role: .destructive) {
+                clearCompleted()
+            }
+            Button("Cancel", role: .cancel) {}
         }
     }
 
@@ -163,6 +186,7 @@ struct ShoppingListView: View {
     }
 
     private func deleteItem(_ item: ShoppingItem) {
+        HapticManager.shared.impact(style: .medium)
         withAnimation {
             context.delete(item)
             saveAndReloadWidgets()
@@ -186,74 +210,43 @@ struct ShoppingRowView: View {
     var onDelete: (() -> Void)? = nil
 
     var body: some View {
-        HStack(spacing: 16) {
-            Button(action: onToggle) {
-                HStack(spacing: 16) {
+        Button(action: onToggle) {
+            HStack(spacing: 14) {
+                Image(systemName: item.isChecked ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(item.isChecked ? EditorialPalette.forest : Color.secondary.opacity(0.45))
 
-                    ZStack {
-                        Circle()
-                            .stroke(item.isChecked ? Color.themePink : Color.gray.opacity(0.3), lineWidth: 2)
-                            .frame(width: 24, height: 24)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.name)
+                        .font(.system(size: 16, weight: .medium, design: .rounded))
+                        .foregroundStyle(item.isChecked ? .secondary : .primary)
+                        .strikethrough(item.isChecked)
 
-                        if item.isChecked {
-                            Circle()
-                                .fill(Color.themePink)
-                                .frame(width: 24, height: 24)
-                                .transition(.scale)
-
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundColor(.white)
+                    HStack(spacing: 8) {
+                        if !item.amount.isEmpty {
+                            Text(item.amount)
+                                .font(.caption.bold())
+                                .foregroundStyle(EditorialPalette.forest)
                         }
-                    }
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(item.name)
-                            .font(.system(size: 16, weight: .medium, design: .rounded))
-                            .foregroundColor(item.isChecked ? .gray : .primary)
-                            .strikethrough(item.isChecked, color: .gray)
-
-                        HStack {
-                            if !item.amount.isEmpty {
-                                Text(item.amount)
-                                    .font(.caption.bold())
-                                    .foregroundColor(.themeOrange)
-                            }
-
-                            if let recipeName = item.addedFromRecipe {
-                                Text("from \(recipeName)")
-                                    .font(.caption2)
-                                    .foregroundColor(.gray)
-                                    .lineLimit(1)
-                            }
+                        if let recipeName = item.addedFromRecipe {
+                            Text("from \(recipeName)")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
                         }
                     }
                 }
-            }
-            .buttonStyle(PlainButtonStyle())
 
-            Spacer()
-
-            if let onDelete = onDelete {
-                Button(action: {
-                    HapticManager.shared.impact(style: .medium)
-                    onDelete()
-                }) {
-                    Image(systemName: "trash")
-                        .foregroundColor(.red.opacity(0.8))
-                        .padding(8)
-                }
-                .accessibilityLabel("Delete")
+                Spacer(minLength: 0)
             }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 16)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
         .contextMenu {
-            if let onDelete = onDelete {
-                Button(role: .destructive) {
-                    onDelete()
-                } label: {
+            if let onDelete {
+                Button(role: .destructive, action: onDelete) {
                     Label("Delete", systemImage: "trash")
                 }
             }

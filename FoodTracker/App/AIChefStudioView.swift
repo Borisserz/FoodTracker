@@ -206,15 +206,17 @@ struct AIChefStudioView: View {
                                     Spacer()
 
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text("Try AI Cooking")
+                                        Text("AI Dish Coach")
                                             .font(.system(size: 16, weight: .heavy, design: .rounded))
                                             .foregroundColor(.white)
                                             .lineLimit(1)
+                                            .minimumScaleFactor(0.82)
 
-                                        Text("Scan Food or Menu with AI")
+                                        Text("Step-by-step recipe & prep")
                                             .font(.system(size: 11, weight: .semibold, design: .rounded))
                                             .foregroundColor(.white.opacity(0.84))
                                             .lineLimit(1)
+                                            .minimumScaleFactor(0.85)
                                     }
                                 }
                                 .padding(13)
@@ -261,10 +263,11 @@ struct AIChefStudioView: View {
                                         HStack(spacing: 5) {
                                             Image(systemName: "calendar")
                                                 .font(.system(size: 11, weight: .bold))
-                                            Text("AI Menu Builder")
+                                            Text("7-Day Plan")
                                                 .font(.system(size: 9, weight: .heavy, design: .rounded))
                                                 .tracking(0.6)
                                                 .textCase(.uppercase)
+                                                .lineLimit(1)
                                         }
                                         .foregroundColor(.white)
                                         .padding(.horizontal, 8)
@@ -287,15 +290,17 @@ struct AIChefStudioView: View {
                                     Spacer()
 
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text("Create 7-Day Menu")
+                                        Text("7-Day AI Menu")
                                             .font(.system(size: 16, weight: .heavy, design: .rounded))
                                             .foregroundColor(.white)
                                             .lineLimit(1)
+                                            .minimumScaleFactor(0.82)
 
                                         Text("Fits your daily targets")
                                             .font(.system(size: 11, weight: .semibold, design: .rounded))
                                             .foregroundColor(.white.opacity(0.84))
                                             .lineLimit(1)
+                                            .minimumScaleFactor(0.85)
                                     }
                                 }
                                 .padding(13)
@@ -645,6 +650,7 @@ struct DailyMacroWidget: View {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(calories)")
                             .font(.system(size: 38, weight: .black, design: .rounded))
+                            .monospacedDigit()
                             .foregroundColor(.primary)
                         Text("kcal")
                             .font(.system(.title3, design: .rounded, weight: .bold))
@@ -653,15 +659,14 @@ struct DailyMacroWidget: View {
                 }
                 Spacer()
                 Image(systemName: "flame.fill")
-                    .font(.system(size: 38))
+                    .font(.system(size: 34))
                     .foregroundColor(themeManager.current.primaryAccent)
-                    .shadow(color: themeManager.current.primaryAccent.opacity(0.35), radius: 5)
             }
             
             HStack(spacing: 10) {
-                MacroPillView(title: String(localized: "Protein"), value: String(localized: "\(protein) g"), amount: protein, maxAmount: max(maxProtein, 1), color: .themePeach)
-                MacroPillView(title: String(localized: "Fat"), value: String(localized: "\(fat) g"), amount: fat, maxAmount: max(maxFat, 1), color: .themeYellow)
-                MacroPillView(title: String(localized: "Carbs"), value: String(localized: "\(carbs) g"), amount: carbs, maxAmount: max(maxCarbs, 1), color: .drinkWater)
+                MacroPillView(title: String(localized: "Protein"), value: String(localized: "\(protein) g"), amount: protein, maxAmount: max(maxProtein, 1), color: .macroProtein)
+                MacroPillView(title: String(localized: "Fat"), value: String(localized: "\(fat) g"), amount: fat, maxAmount: max(maxFat, 1), color: .macroFat)
+                MacroPillView(title: String(localized: "Carbs"), value: String(localized: "\(carbs) g"), amount: carbs, maxAmount: max(maxCarbs, 1), color: .macroCarbs)
             }
         }
         .padding(20)
@@ -1217,8 +1222,9 @@ struct InteractiveCookingView: View {
             VStack(spacing: 0) {
                 HStack {
                     Button(action: { isPresented = false }) { Image(systemName: "xmark.circle.fill").font(.title).foregroundColor(.gray.opacity(0.5)) }
-                    Spacer(); Text("Cooking: \(recipe.title)").font(.headline); Spacer()
-                    Image(systemName: "eye.fill").foregroundColor(.themePink.opacity(0.6))
+                        .accessibilityLabel("Close")
+                    Spacer(); Text("Cooking: \(recipe.title)").font(.headline).lineLimit(1); Spacer()
+                    Color.clear.frame(width: 28, height: 28)
                 }.padding()
                 
                 ScrollViewReader { proxy in
@@ -1629,7 +1635,7 @@ struct PrepChecklistView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $isCookingPhase) { AgentCookingView(recipe: recipe, isFlowPresented: $isFlowPresented) }
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button(action: {
                     HapticManager.shared.impact(style: .rigid)
                     isFlowPresented = false
@@ -1641,6 +1647,7 @@ struct PrepChecklistView: View {
                         .background(Color(UIColor.secondarySystemGroupedBackground))
                         .clipShape(Circle())
                 }
+                .accessibilityLabel("Close")
             }
         }
     }
@@ -1843,7 +1850,7 @@ struct AgentCookingView: View {
             .presentationBackground(.black)
         }
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button(action: {
                     HapticManager.shared.impact(style: .rigid)
                     isFlowPresented = false
@@ -1855,6 +1862,7 @@ struct AgentCookingView: View {
                         .background(Color(UIColor.secondarySystemGroupedBackground))
                         .clipShape(Circle())
                 }
+                .accessibilityLabel("Close")
             }
         }
     }

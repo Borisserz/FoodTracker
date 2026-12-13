@@ -485,7 +485,7 @@ final class FoodTrackerUITests: XCTestCase {
             return
         }
         let identifiers = ["house.fill", "leaf.arrow.circlepath", "frying.pan.fill", "chart.bar.fill", "sparkles"]
-        let labels = ["Home", "Foods", "AI Chef", "Analytics", "AI Coach"]
+        let labels = ["Home", "Explore", "AI Chef", "Analytics", "AI Coach"]
         let byId = app.buttons[identifiers[index]].firstMatch
         if byId.exists && byId.isHittable {
             byId.tap()

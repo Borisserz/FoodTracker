@@ -53,7 +53,7 @@ struct DietsListView: View {
 
                     HStack(spacing: 8) {
                         ForEach(DietDataLoader.shared.diets.indices, id: \.self) { index in
-                            Circle()
+                            Capsule()
                                 .fill(selectedIndex == index ? DietDataLoader.shared.diets[index].color : Color.gray.opacity(0.3))
                                 .frame(width: selectedIndex == index ? 24 : 8, height: 8)
                                 .animation(.spring(response: 0.3), value: selectedIndex)
@@ -192,11 +192,6 @@ struct PremiumDietDetailView: View {
                                 .frame(height: isScrollingDown ? 350 + minY : 350)
                                 .clipped()
                                 .offset(y: isScrollingDown ? -minY : 0)
-
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 150))
-                                .foregroundColor(.white.opacity(0.15))
-                                .offset(x: 150, y: -40)
 
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(diet.name)

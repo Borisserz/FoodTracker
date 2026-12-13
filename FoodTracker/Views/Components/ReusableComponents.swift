@@ -6,18 +6,38 @@ import Charts
 class HapticManager {
     static let shared = HapticManager()
 
+    private let lightImpact = UIImpactFeedbackGenerator(style: .light)
+    private let mediumImpact = UIImpactFeedbackGenerator(style: .medium)
+    private let heavyImpact = UIImpactFeedbackGenerator(style: .heavy)
+    private let rigidImpact = UIImpactFeedbackGenerator(style: .rigid)
+    private let softImpact = UIImpactFeedbackGenerator(style: .soft)
+    private let notificationGen = UINotificationFeedbackGenerator()
+    private let selectionGen = UISelectionFeedbackGenerator()
+
     private init() {}
 
     func impact(style: UIImpactFeedbackGenerator.FeedbackStyle) {
-        let generator = UIImpactFeedbackGenerator(style: style)
+        let generator: UIImpactFeedbackGenerator
+        switch style {
+        case .light: generator = lightImpact
+        case .medium: generator = mediumImpact
+        case .heavy: generator = heavyImpact
+        case .rigid: generator = rigidImpact
+        case .soft: generator = softImpact
+        @unknown default: generator = mediumImpact
+        }
         generator.prepare()
         generator.impactOccurred()
     }
-    
+
+    func selection() {
+        selectionGen.prepare()
+        selectionGen.selectionChanged()
+    }
+
     func notification(type: UINotificationFeedbackGenerator.FeedbackType) {
-        let generator = UINotificationFeedbackGenerator()
-        generator.prepare()
-        generator.notificationOccurred(type)
+        notificationGen.prepare()
+        notificationGen.notificationOccurred(type)
     }
 }
 
@@ -25,26 +45,32 @@ struct MacroBatteryView: View {
     let title: String; let current: Int; let total: Int; let color: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(LocalizedStringKey(title)).font(.caption).foregroundColor(.textGray).bold()
-                Spacer()
-                let textColor = color == .themeYellow ? Color.themeDarkYellow : color
-                Text("\(current)/\(total)g").font(.caption.bold()).foregroundColor(textColor)
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(LocalizedStringKey(title))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                let textColor = color == .macroFat ? Color.themeDarkYellow : color
+                Text("\(current)/\(total)g")
+                    .font(.caption.bold())
+                    .monospacedDigit()
+                    .foregroundStyle(textColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
 
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.gray.opacity(0.15))
+                        .fill(Color.primary.opacity(0.09))
 
                     Capsule()
                         .fill(color)
                         .frame(width: min(geometry.size.width * CGFloat(current) / CGFloat(max(total, 1)), geometry.size.width))
-                        .shadow(color: color.opacity(0.3), radius: 4, x: 0, y: 0)
                 }
             }
-            .frame(height: 10)
+            .frame(height: 8)
         }
     }
 }
@@ -54,10 +80,10 @@ struct MacroSummaryView: View {
     let targetProtein: Double; let targetFats: Double; let targetCarbs: Double
 
     var body: some View {
-        HStack(spacing: 15) {
-            MacroBatteryView(title: "Protein", current: Int(protein), total: Int(targetProtein), color: .themePeach)
-            MacroBatteryView(title: "Fats", current: Int(fats), total: Int(targetFats), color: .themeYellow)
-            MacroBatteryView(title: "Carbs", current: Int(carbs), total: Int(targetCarbs), color: .drinkWater)
+        HStack(spacing: 14) {
+            MacroBatteryView(title: "Protein", current: Int(protein), total: Int(targetProtein), color: .macroProtein)
+            MacroBatteryView(title: "Fats", current: Int(fats), total: Int(targetFats), color: .macroFat)
+            MacroBatteryView(title: "Carbs", current: Int(carbs), total: Int(targetCarbs), color: .macroCarbs)
         }
     }
 }
@@ -239,13 +265,16 @@ struct CustomPaginator: View {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(currentPage > 0 ? EditorialPalette.inkPrimary : EditorialPalette.inkSecondary.opacity(0.35))
-                    .frame(width: 26, height: 26)
+                    .frame(width: 28, height: 28)
                     .background(EditorialPalette.surfaceLight)
                     .clipShape(Circle())
                     .overlay(Circle().strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(currentPage == 0)
+            .accessibilityLabel("Previous summary page")
 
             HStack(spacing: 6) {
                 ForEach(0..<pageCount, id: \.self) { index in
@@ -271,10 +300,12 @@ struct CustomPaginator: View {
                     }
                     .foregroundColor(EditorialPalette.inkPrimary)
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
+                    .padding(.vertical, 6)
                     .background(EditorialPalette.surfaceLight)
                     .clipShape(Capsule())
                     .overlay(Capsule().strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             } else {
@@ -288,13 +319,16 @@ struct CustomPaginator: View {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundColor(EditorialPalette.inkSecondary.opacity(0.35))
-                        .frame(width: 26, height: 26)
+                        .frame(width: 28, height: 28)
                         .background(EditorialPalette.surfaceLight)
                         .clipShape(Circle())
                         .overlay(Circle().strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(true)
+                .accessibilityLabel("Next summary page")
             }
         }
         .padding(.horizontal, 20)
@@ -660,7 +694,7 @@ struct NetGoalImpactCard: View {
         let isLosing = impact.zone == .losing
         let isMaintaining = impact.zone == .maintaining
         let weightChange = impact.weeklyWeightChangeKg
-        let statusColor = isLosing ? Color.green : (isMaintaining ? Color.themeYellow : Color.red)
+        let statusColor = isLosing ? EditorialPalette.forest : (isMaintaining ? Color(hex: 0x9A6300) : Color(hex: 0xC24136))
 
         VStack(alignment: .leading, spacing: 20) {
             HStack {
@@ -1286,17 +1320,21 @@ struct ActivityIntensityCard: View {
                     Text("Main Source").font(.caption).foregroundColor(.gray)
 
                     let maxVal = max(stepCals, max(appleCals, workoutCals))
-                    let sourceName = maxVal == workoutCals ? String(localized: "Custom Workouts") : (maxVal == appleCals ? String(localized: "Apple Fitness") : String(localized: "Daily Walking"))
+                    let sourceName = maxVal <= 0
+                        ? String(localized: "No activity yet")
+                        : (maxVal == workoutCals ? String(localized: "Custom Workouts") : (maxVal == appleCals ? String(localized: "Apple Fitness") : String(localized: "Daily Walking")))
 
                     Text(sourceName)
                         .font(.headline).foregroundColor(.primary)
                 }
                 Spacer()
-                Text("\(Int((max(stepCals, max(appleCals, workoutCals))/totalActive)*100))% of Total")
+                let maxPercent = summary.activeCaloriesBurned > 0 ? Int((max(stepCals, max(appleCals, workoutCals)) / totalActive) * 100) : 0
+                Text("\(maxPercent)% of Total")
                     .font(.caption.bold())
+                    .monospacedDigit()
                     .padding(8)
-                    .background(Color.gray.opacity(0.1))
-                    .cornerRadius(8)
+                    .background(Color.primary.opacity(0.06))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             Spacer(minLength: 0)
         }

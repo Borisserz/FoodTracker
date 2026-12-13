@@ -396,27 +396,32 @@ struct MealPlanItemCard: View {
                     .lineLimit(isExpanded ? nil : 3)
             }
 
-            HStack {
-                Spacer()
-                Text(isExpanded ? "Show Less" : "Read More")
-                    .font(.caption2.bold())
-                    .foregroundColor(themeManager.current.primaryAccent)
+            if meal.ingredients.count > 95 || meal.instructions.count > 120 {
+                HStack {
+                    Spacer()
+                    Text(isExpanded ? "Show Less" : "Read More")
+                        .font(.caption2.bold())
+                        .foregroundColor(EditorialPalette.forest)
+                }
             }
             
             HStack(spacing: 10) {
                 Label("\(meal.prepTimeMinutes) min", systemImage: "clock")
                     .font(.caption)
-                    .foregroundColor(.gray)
+                    .foregroundColor(.secondary)
                 Spacer()
                 Text("P: \(meal.protein)g")
                     .font(.caption.bold())
-                    .foregroundColor(.red)
+                    .monospacedDigit()
+                    .foregroundColor(EditorialPalette.emerald)
                 Text("C: \(meal.carbs)g")
                     .font(.caption.bold())
-                    .foregroundColor(.blue)
+                    .monospacedDigit()
+                    .foregroundColor(.drinkWater)
                 Text("F: \(meal.fat)g")
                     .font(.caption.bold())
-                    .foregroundColor(.orange)
+                    .monospacedDigit()
+                    .foregroundColor(.themeDarkYellow)
             }
             .padding(.top, 4)
         }

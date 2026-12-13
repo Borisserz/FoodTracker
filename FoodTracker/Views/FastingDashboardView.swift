@@ -269,84 +269,65 @@ struct PremiumFastingCard: View {
     let plan: FastingPlan
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                // Multi-stop gradient with glowing aesthetic
-                LinearGradient(
-                    colors: [
-                        plan.color,
-                        plan.color.opacity(0.75),
-                        plan.color.opacity(0.5)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                
-                // Abstract background pattern
-                Image(systemName: plan.icon)
-                    .font(.system(size: 80))
-                    .foregroundStyle(.white.opacity(0.15))
-                    .blur(radius: 1)
-                    .offset(x: 35, y: 20)
-                    .accessibilityHidden(true)
-                
-                // Floating center icon with double shadow for 3D depth
-                Image(systemName: plan.icon)
-                    .font(.system(size: 40, weight: .bold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 4)
-                    .shadow(color: plan.color.opacity(0.4), radius: 12, x: 0, y: 6)
-            }
-            .frame(height: 115)
-            .clipped()
-
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .center) {
-                    Text(plan.title)
-                        .font(.system(size: 20, weight: .black, design: .rounded))
-                        .foregroundColor(.primary)
-
-                    Spacer()
-
-                    if plan.isPopular {
-                        HStack(spacing: 3) {
-                            Image(systemName: "star.fill").font(.system(size: 8))
-                            Text("POPULAR")
-                        }
-                        .font(.system(.caption2, design: .rounded, weight: .black))
-                        .foregroundColor(plan.color)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(plan.color.opacity(0.12))
-                        .clipShape(Capsule())
-                    } else if plan.category == .expert {
-                        Text("EXPERT")
-                            .font(.system(.caption2, design: .rounded, weight: .black))
-                            .foregroundColor(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color.gray.opacity(0.12))
-                            .clipShape(Capsule())
-                    }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(plan.color.opacity(0.14))
+                        .frame(width: 40, height: 40)
+                    Image(systemName: plan.icon)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(plan.color)
                 }
 
+                Spacer()
+
+                if plan.isPopular {
+                    HStack(spacing: 3) {
+                        Image(systemName: "star.fill").font(.system(size: 8))
+                        Text("POPULAR")
+                    }
+                    .font(.system(.caption2, design: .rounded, weight: .bold))
+                    .foregroundStyle(EditorialPalette.forest)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(EditorialPalette.forest.opacity(0.12))
+                    .clipShape(Capsule())
+                } else if plan.category == .expert {
+                    Text("EXPERT")
+                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.primary.opacity(0.06))
+                        .clipShape(Capsule())
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(plan.title)
+                    .font(.system(size: 22, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
+
                 Text(plan.description)
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(height: 38, alignment: .topLeading)
+                    .frame(height: 36, alignment: .topLeading)
             }
-            .padding(14)
-            .background(Color.white)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: plan.color.opacity(0.1), radius: 12, y: 6)
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(UIColor.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 24)
-                .stroke(plan.color.opacity(0.15), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
         )
+        .shadow(color: Color.black.opacity(0.03), radius: 6, y: 3)
     }
 }
 
@@ -356,6 +337,7 @@ struct PremiumFastingDetailView: View {
 
     @State private var animateRing = false
     @State private var showReplaceFastAlert = false
+    @State private var showExtendedFastSafetyAlert = false
 
     var dynamicTimeline: [(hour: String, title: String, desc: String, color: Color)] {
         var events: [(String, String, String, Color)] = []
@@ -564,7 +546,9 @@ struct PremiumFastingDetailView: View {
 
                     Button(action: {
                         HapticManager.shared.impact(style: .heavy)
-                        if FastingManager.shared.isFasting {
+                        if plan.fastingHours >= 24 {
+                            showExtendedFastSafetyAlert = true
+                        } else if FastingManager.shared.isFasting {
                             showReplaceFastAlert = true
                         } else {
                             FastingManager.shared.startFast(plan: plan)
@@ -579,9 +563,8 @@ struct PremiumFastingDetailView: View {
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 18)
-                        .background(LinearGradient(colors: [plan.color.opacity(0.8), plan.color], startPoint: .leading, endPoint: .trailing))
-                        .cornerRadius(24)
-                        .shadow(color: plan.color.opacity(0.4), radius: 10, y: 5)
+                        .background(EditorialPalette.forest)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         .padding(.horizontal, 24)
                         .padding(.bottom, 30)
                     }
@@ -589,6 +572,19 @@ struct PremiumFastingDetailView: View {
                 }
             }
             .ignoresSafeArea(edges: .bottom)
+            .alert("Extended Fast Safety Notice", isPresented: $showExtendedFastSafetyAlert) {
+                Button("Proceed & Start", role: .destructive) {
+                    if FastingManager.shared.isFasting {
+                        showReplaceFastAlert = true
+                    } else {
+                        FastingManager.shared.startFast(plan: plan)
+                        dismiss()
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Fasting for 24 hours or longer is an advanced protocol. Ensure you stay hydrated with electrolytes and consult a healthcare professional if you have any medical conditions.")
+            }
             .alert("Replace Active Fast?", isPresented: $showReplaceFastAlert) {
                 Button("Start New Fast", role: .destructive) {
                     FastingManager.shared.startFast(plan: plan)
@@ -599,22 +595,8 @@ struct PremiumFastingDetailView: View {
                 Text("You already have an active fasting session. Starting \(plan.title) will reset your current timer.")
             }
         }
-        .navigationBarHidden(true)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
-        .overlay(
-            Button(action: { dismiss() }) {
-                Image(systemName: "chevron.left")
-                    .font(.title3.bold())
-                    .foregroundColor(.primary)
-                    .frame(width: 44, height: 44)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Circle())
-                    .shadow(color: .black.opacity(0.1), radius: 5, y: 2)
-            }
-            .padding(.leading, 20)
-            .padding(.top, 10),
-            alignment: .topLeading
-        )
         .onAppear {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 withAnimation(.spring(response: 1.2, dampingFraction: 0.8)) {

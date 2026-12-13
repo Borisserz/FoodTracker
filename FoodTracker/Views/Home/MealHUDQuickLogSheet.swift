@@ -183,6 +183,7 @@ struct MealHUDQuickLogSheet: View {
                             TextField(String(localized: "Search foods or scan..."), text: $searchText)
                                 .font(.system(size: 15, weight: .regular, design: .rounded))
                                 .foregroundStyle(EditorialPalette.inkPrimary)
+                                .submitLabel(.search)
                                 .accessibilityIdentifier("hud_quick_log_search_field")
                             
                             if !searchText.isEmpty {
@@ -335,7 +336,7 @@ struct MealHUDQuickLogSheet: View {
                     // 2. Food List with 1-Tap Speed Logging
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 9) {
-                            if !searchText.isEmpty {
+                            if !searchText.isEmpty && filteredLocalFoods.isEmpty && localCatalogResults.isEmpty && apiSearchResults.isEmpty {
                                 // Direct In-Search Custom Food Creation Banner
                                 Button(action: {
                                     HapticManager.shared.impact(style: .medium)
@@ -375,7 +376,9 @@ struct MealHUDQuickLogSheet: View {
                                 }
                                 .buttonStyle(HUDSpringButtonStyle(reduceMotion: reduceMotion))
                                 .padding(.bottom, 2)
+                            }
 
+                            if !searchText.isEmpty {
                                 // Search Results
                                 if !filteredLocalFoods.isEmpty {
                                     SectionHeaderTitle(title: String(localized: "From History"))

@@ -21,10 +21,15 @@ extension Color {
     static let drinkMilk   = Color(hex: 0xCFD8DC)
     static let drinkJuice  = Color(hex: 0xFFB74D)
 
+    // Canonical Macro Palette (single source of truth across Home, QuickLog, Scanner, Plans, Analytics, Coach)
+    static let macroProtein = Color(hex: 0x1D8A5E)
+    static let macroCarbs   = Color(hex: 0x4CA3E6)
+    static let macroFat     = Color(hex: 0xD9921F)
+
     static func fromHex(_ hex: String) -> Color? {
         let hex = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         var int: UInt64 = 0
-        Scanner(string: hex).scanHexInt64(&int)
+        guard Scanner(string: hex).scanHexInt64(&int) else { return nil }
         let a, r, g, b: UInt64
         switch hex.count {
         case 3:
@@ -44,9 +49,13 @@ struct PremiumCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(16)
-            .background(Color.white)
-            .cornerRadius(16)
-            .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 4)
+            .background(Color(UIColor.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+            )
+            .shadow(color: Color.black.opacity(0.03), radius: 6, x: 0, y: 3)
     }
 }
 

@@ -213,13 +213,6 @@ struct AnalyticsTabView: View {
                 }
             }
             .navigationTitle("Analytics")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Image(systemName: "chart.bar.xaxis")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(LinearGradient(colors: [.themePink, .themeOrange], startPoint: .top, endPoint: .bottom))
-                }
-            }
         }
     }
 
@@ -573,9 +566,9 @@ struct CompactDailySummaryCard: View {
 
             // Macros Row
             HStack(spacing: 20) {
-                MacroBar(title: "Protein", current: p, target: tp, color: .themePeach)
-                MacroBar(title: "Fats", current: f, target: tf, color: .themeYellow)
-                MacroBar(title: "Carbs", current: c, target: tc, color: .drinkWater)
+                MacroBar(title: "Protein", current: p, target: tp, color: .macroProtein)
+                MacroBar(title: "Fats", current: f, target: tf, color: .macroFat)
+                MacroBar(title: "Carbs", current: c, target: tc, color: .macroCarbs)
             }
         }
         .ultraPremiumCardStyle()
@@ -789,20 +782,26 @@ struct AIHydrationAnalyticsCard: View {
                     
                     Spacer()
                     
-                    // Main Readout on right
+                    // Main Readout on right (WCAG-safe contrast over deep blue water)
+                    let isOverWater = progress >= 0.30
                     VStack(alignment: .trailing, spacing: 2) {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text(useMetricSystem ? String(format: "%.2f", liters) : String(format: "%.0f", liters * 33.8140227))
                                 .font(.system(size: 32, weight: .heavy, design: .rounded))
-                                .foregroundStyle(Color.primary)
+                                .monospacedDigit()
+                                .foregroundStyle(isOverWater ? Color.white : Color.primary)
+                                .shadow(color: isOverWater ? Color.black.opacity(0.28) : .clear, radius: 3, y: 1)
                                 .contentTransition(.numericText(value: liters))
                             Text(useMetricSystem ? "L" : "fl oz")
                                 .font(.system(size: 17, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color.drinkWater)
+                                .foregroundStyle(isOverWater ? Color.white.opacity(0.92) : Color.drinkWater)
+                                .shadow(color: isOverWater ? Color.black.opacity(0.25) : .clear, radius: 2, y: 1)
                         }
                         Text("of \(NutritionMath.formattedHydration(liters: goal, useMetric: useMetricSystem)) goal")
-                            .font(.system(size: 12, weight: .medium, design: .rounded))
-                            .foregroundStyle(Color.secondary)
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(isOverWater ? Color.white.opacity(0.88) : Color.secondary)
+                            .shadow(color: isOverWater ? Color.black.opacity(0.25) : .clear, radius: 2, y: 1)
                     }
                     .padding(.trailing, 20)
                     .padding(.bottom, 18)
@@ -834,71 +833,6 @@ struct AIHydrationAnalyticsCard: View {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(advice.color.opacity(0.25), lineWidth: 1)
             )
-            
-            // Clean Modern Action Buttons
-            HStack(spacing: 10) {
-                Button(action: {
-                    addWaterVolume(ml: WorkoutSyncManager.standardWaterGlassMl(useMetric: useMetricSystem))
-                }) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "drop.fill")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(Color.drinkWater)
-                        Text(useMetricSystem ? "+250 ml" : "+8 fl oz")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
-                            .foregroundStyle(Color.primary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 46)
-                    .background(Color.drinkWater.opacity(0.12))
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(Color.drinkWater.opacity(0.28), lineWidth: 1.0)
-                    )
-                }
-                .buttonStyle(BounceButtonStyle())
-                
-                Button(action: {
-                    addWaterVolume(ml: 500)
-                }) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "waterbottle.fill")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(EditorialPalette.oceanSlate)
-                        Text(useMetricSystem ? "+500 ml" : "+17 fl oz")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
-                            .foregroundStyle(Color.primary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 46)
-                    .background(EditorialPalette.oceanSlate.opacity(0.12))
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(EditorialPalette.oceanSlate.opacity(0.28), lineWidth: 1.0)
-                    )
-                }
-                .buttonStyle(BounceButtonStyle())
-                
-                Button(action: {
-                    removeLastWater()
-                }) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color(UIColor.tertiarySystemGroupedBackground))
-                            .frame(width: 46, height: 46)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-                            )
-                        Image(systemName: "arrow.uturn.backward")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(Color.secondary)
-                    }
-                }
-                .buttonStyle(BounceButtonStyle())
-            }
         }
         .padding(20)
         .background(
@@ -1221,6 +1155,7 @@ private extension View {
 
 struct DivineCaloriesChart: View {
     let summaries: [DailySummary]; let user: User; let period: AnalyticsPeriod
+    @State private var selectedDate: Date?
 
     private var chartData: [(date: Date, eaten: Double)] {
         let calendar = Calendar.current
@@ -1232,23 +1167,38 @@ struct DivineCaloriesChart: View {
         }.reversed()
     }
 
+    private var selectedPoint: (date: Date, eaten: Double)? {
+        guard let selectedDate else { return nil }
+        let cal = Calendar.current
+        return chartData.first(where: { cal.isDate($0.date, inSameDayAs: selectedDate) })
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Energy Trend").font(.title3.bold())
-                    Text("Daily Caloric Intake").font(.caption).foregroundColor(.gray)
+                    if let point = selectedPoint {
+                        Text("\(point.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))) • \(Int(point.eaten)) kcal")
+                            .font(.caption.bold())
+                            .monospacedDigit()
+                            .foregroundStyle(EditorialPalette.forest)
+                    } else {
+                        Text("Daily Caloric Intake • Touch chart to inspect")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
-                Image(systemName: "chart.xyaxis.line").font(.title2).foregroundColor(.themePink)
+                Image(systemName: "chart.xyaxis.line").font(.title2).foregroundStyle(EditorialPalette.forest)
             }
 
             Chart {
                 RuleMark(y: .value("Goal", user.dailyCaloriesGoal))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-                    .foregroundStyle(Color.themeOrange.opacity(0.8))
+                    .foregroundStyle(EditorialPalette.warmAmber.opacity(0.85))
                     .annotation(position: .top, alignment: .leading) {
-                        Text("GOAL").font(.system(size: 10, weight: .black)).foregroundColor(.themeOrange)
+                        Text("GOAL").font(.system(size: 10, weight: .black)).foregroundStyle(EditorialPalette.warmAmber)
                     }
 
                 ForEach(chartData, id: \.date) { point in
@@ -1256,19 +1206,36 @@ struct DivineCaloriesChart: View {
                         x: .value("Date", point.date),
                         y: .value("Eaten", point.eaten)
                     )
-                    .interpolationMethod(.catmullRom)
-                    .lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .foregroundStyle(LinearGradient(colors: [.themePink, .themeOrange], startPoint: .leading, endPoint: .trailing))
-                    .symbol { Circle().fill(.white).overlay(Circle().stroke(Color.themePink, lineWidth: 2)).frame(width: 8, height: 8) }
+                    .interpolationMethod(.monotone)
+                    .lineStyle(StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .foregroundStyle(EditorialPalette.forest)
+                    .symbol {
+                        if period == .week {
+                            Circle()
+                                .fill(Color(.systemBackground))
+                                .overlay(Circle().stroke(EditorialPalette.forest, lineWidth: 2))
+                                .frame(width: 7, height: 7)
+                        }
+                    }
 
                     AreaMark(
                         x: .value("Date", point.date),
                         y: .value("Eaten", point.eaten)
                     )
-                    .interpolationMethod(.catmullRom)
-                    .foregroundStyle(LinearGradient(colors: [Color.themePink.opacity(0.35), Color.clear], startPoint: .top, endPoint: .bottom))
+                    .interpolationMethod(.monotone)
+                    .foregroundStyle(LinearGradient(colors: [EditorialPalette.forest.opacity(0.24), Color.clear], startPoint: .top, endPoint: .bottom))
+                }
+
+                if let point = selectedPoint {
+                    RuleMark(x: .value("Selected", point.date))
+                        .foregroundStyle(EditorialPalette.forest.opacity(0.35))
+                        .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    PointMark(x: .value("Selected", point.date), y: .value("Eaten", point.eaten))
+                        .foregroundStyle(EditorialPalette.forest)
+                        .symbolSize(80)
                 }
             }
+            .chartXSelection(value: $selectedDate)
             .emptyChartOverlay(chartData.allSatisfy { $0.eaten <= 0 })
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day, count: period == .week ? 1 : 5)) { value in
@@ -1391,15 +1358,15 @@ struct TrendsMicroChart: View {
                         x: .value("Date", point.date),
                         y: .value("Value", point.value)
                     )
-                    .interpolationMethod(.catmullRom)
-                    .lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .interpolationMethod(.monotone)
+                    .lineStyle(StrokeStyle(lineWidth: 3.5, lineCap: .round))
                     .foregroundStyle(selectedMicro.color)
 
                     AreaMark(
                         x: .value("Date", point.date),
                         y: .value("Value", point.value)
                     )
-                    .interpolationMethod(.catmullRom)
+                    .interpolationMethod(.monotone)
                     .foregroundStyle(
                         LinearGradient(
                             colors: [selectedMicro.color.opacity(0.35), selectedMicro.color.opacity(0.0)],
@@ -1499,7 +1466,7 @@ struct TrendsWaterChart: View {
                     BarMark(
                         x: .value("Date", point.date, unit: .day),
                         y: .value("Volume", point.volume),
-                        width: .fixed(12)
+                        width: .ratio(0.55)
                     )
                     .foregroundStyle(
                         LinearGradient(
@@ -1559,7 +1526,11 @@ struct ConsistencyHeatmapCard: View {
     private func completionLevel(for date: Date) -> Int {
         let cal = Calendar.current
         guard let summary = summaries.first(where: { cal.isDate($0.date, inSameDayAs: date) }) else { return 0 }
-        let target = user.dailyCaloriesGoal; let eaten = summary.totalCalories
+        let target = NutritionMath.effectiveDailyCalorieGoal(
+            baseGoal: user.dailyCaloriesGoal,
+            activeCaloriesBurned: summary.activeCaloriesBurned
+        )
+        let eaten = summary.totalCalories
         if eaten == 0 { return 0 }
         if eaten >= target - 200 && eaten <= target + 200 { return 3 }
         if eaten > target { return 2 }

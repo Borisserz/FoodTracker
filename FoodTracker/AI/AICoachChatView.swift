@@ -72,24 +72,21 @@ struct AICoachChatView: View {
     @State private var activeTask: Task<Void, Never>? = nil
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Color.themeBg.ignoresSafeArea()
-
+        Group {
             if chatHistory.isEmpty {
                 VStack(spacing: 16) {
                     Image(systemName: "bubble.left.and.exclamationmark.bubble.right.fill")
-                        .font(.system(size: 60))
-                        .foregroundStyle(LinearGradient(colors: [.themePink, .themeOrange], startPoint: .top, endPoint: .bottom))
+                        .font(.system(size: 54))
+                        .foregroundStyle(EditorialPalette.forest)
                     Text("Ask your Coach")
                         .font(.title2).bold()
                     Text("Can I eat pizza tonight? How to get more protein? Ask anything.")
                         .font(.subheadline)
-                        .foregroundColor(.gray)
+                        .foregroundColor(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 40)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.bottom, 100)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -103,10 +100,11 @@ struct AICoachChatView: View {
                                     .id("loading")
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            Color.clear.frame(height: 80).id("bottom")
+                            Color.clear.frame(height: 16).id("bottom")
                         }
                         .padding()
                     }
+                    .scrollDismissesKeyboard(.interactively)
                     .onChange(of: chatHistory) { _, _ in
                         withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                     }
@@ -114,14 +112,15 @@ struct AICoachChatView: View {
                         withAnimation { proxy.scrollTo("loading", anchor: .bottom) }
                     }
                 }
-                .onTapGesture { isInputFocused = false }
             }
-
+        }
+        .background(Color.themeBg.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
             VStack(spacing: 0) {
                 // МЕДИЦИНСКИЙ ДИСКЛЕЙМЕР (Guideline 1.4.1)
                 Text("FoodTracker AI provides general nutritional information. Not medical advice.")
                     .font(.system(size: 10))
-                    .foregroundColor(.gray)
+                    .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.vertical, 4)
 
@@ -131,33 +130,31 @@ struct AICoachChatView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .background(Color(UIColor.secondarySystemGroupedBackground))
-                        .cornerRadius(20)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         .focused($isInputFocused)
                         .disabled(isGenerating)
-                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.gray.opacity(0.2), lineWidth: 1))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                        )
 
                     Button(action: sendMessage) {
+                        let isTrimmedEmpty = inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.system(size: 34))
-                            .foregroundColor((inputText.isEmpty || isGenerating) ? .gray.opacity(0.5) : .themePink)
+                            .foregroundColor((isTrimmedEmpty || isGenerating) ? .gray.opacity(0.45) : EditorialPalette.forest)
                     }
-                    .disabled(inputText.isEmpty || isGenerating)
+                    .disabled(inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isGenerating)
+                    .accessibilityLabel("Send message")
                 }
                 .padding(.horizontal)
-                .padding(.vertical, 12)
+                .padding(.vertical, 10)
             }
             .background(.ultraThinMaterial)
         }
         .navigationTitle(currentSession?.title ?? "New Chat")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundColor(.gray)
-                        .font(.title2)
-                }
-            }
             ToolbarItem(placement: .topBarTrailing) {
                 ReportAIContentButton(surface: "ai_coach_chat", iconOnly: true)
             }

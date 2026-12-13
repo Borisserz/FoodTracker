@@ -82,9 +82,9 @@ struct WeightTrackerCardView: View {
                     .font(.system(size: 20, weight: .bold, design: .rounded))
                     .foregroundColor(.primary)
                 Spacer()
-                Image(systemName: "figure.walk")
+                Image(systemName: "scalemass.fill")
                     .font(.title2)
-                    .foregroundColor(.themeOrange)
+                    .foregroundColor(EditorialPalette.forest)
             }
 
             HStack(alignment: .center, spacing: 20) {
@@ -94,7 +94,8 @@ struct WeightTrackerCardView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text(String(format: "%.1f", displayed))
                                 .font(.system(size: 40, weight: .heavy, design: .rounded))
-                                .foregroundColor(.themeOrange)
+                                .monospacedDigit()
+                                .foregroundColor(EditorialPalette.inkPrimary)
                                 .contentTransition(.numericText(value: displayed))
                             Text(NutritionMath.weightUnit(useMetric: useMetricSystem))
                                 .font(.title3.bold())
@@ -184,7 +185,8 @@ struct WeightTrackerCardView: View {
                             }
                         }
                     )
-                    .presentationDetents([.fraction(0.4), .medium])
+                    .presentationDetents([.medium])
+                    .presentationDragIndicator(.visible)
                     .presentationCornerRadius(32)
                 }
     }
@@ -209,27 +211,46 @@ private struct WeightInputSheet: View {
     }
 
     var body: some View {
-        VStack(spacing: 24) {
-            Capsule()
-                .fill(Color.gray.opacity(0.3))
-                .frame(width: 40, height: 5)
-
+        VStack(spacing: 20) {
             Text("Log Weight")
                 .font(.headline)
+                .padding(.top, 16)
 
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(String(format: "%.1f", displayWeightValue))
-                    .font(.system(size: 72, weight: .heavy, design: .rounded))
-                    .contentTransition(.numericText())
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                TextField(
+                    "0.0",
+                    value: $displayWeightValue,
+                    format: .number.precision(.fractionLength(0...1))
+                )
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.center)
+                .font(.system(size: 56, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .frame(maxWidth: 180)
+                .padding(.vertical, 6)
+                .background(Color.primary.opacity(0.05))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
                 Text(NutritionMath.weightUnit(useMetric: useMetricSystem))
-                    .font(.title.bold())
-                    .foregroundColor(.gray)
+                    .font(.title2.bold())
+                    .foregroundColor(.secondary)
             }
 
-            HStack(spacing: 20) {
+            HStack(spacing: 12) {
+                Button("-1") { adjustWeight(by: useMetricSystem ? -1.0 : -1.0) }
+                    .font(.subheadline.bold()).monospacedDigit()
+                    .frame(minWidth: 48, minHeight: 44)
+                    .background(Color.primary.opacity(0.06))
+                    .clipShape(Capsule())
                 WeightStepperButton(icon: "minus") { adjustWeight(by: useMetricSystem ? -0.1 : -0.2) }
                 WeightStepperButton(icon: "plus") { adjustWeight(by: useMetricSystem ? 0.1 : 0.2) }
+                Button("+1") { adjustWeight(by: useMetricSystem ? 1.0 : 1.0) }
+                    .font(.subheadline.bold()).monospacedDigit()
+                    .frame(minWidth: 48, minHeight: 44)
+                    .background(Color.primary.opacity(0.06))
+                    .clipShape(Capsule())
             }
+            .foregroundColor(.primary)
 
             Button(action: {
                 HapticManager.shared.impact(style: .heavy)
@@ -239,7 +260,7 @@ private struct WeightInputSheet: View {
             }) {
                 Text("Save Weight")
                     .font(.headline).foregroundColor(.white).frame(maxWidth: .infinity)
-                    .padding().background(Color.themeOrange).cornerRadius(16)
+                    .padding().background(EditorialPalette.forest).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(BounceButtonStyle())
 
