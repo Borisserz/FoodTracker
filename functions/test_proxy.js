@@ -17,39 +17,31 @@ test("exports _test helpers and only FoodTracker Cloud Functions", () => {
   assert.equal(mod.deleteAccount, undefined);
 });
 
-test("model chains cover live named :free text and vision models with ZDR models prioritized before Particle AI free fallback", () => {
+test("model chains use DeepSeek Flash for text and Gemini for vision with structured JSON & reasoning disabled on DeepSeek", () => {
   assert.deepEqual(t.TEXT_MODEL_CHAIN, [
-    "recursive/flint-v1.0:free",
-    "google/gemma-4-31b-it:free",
-    "google/gemma-4-26b-a4b-it:free",
-    "particle-ai/particle-1:free",
+    "deepseek/deepseek-v4-flash",
+    "deepseek/deepseek-v4.1-flash",
+    "google/gemini-2.5-flash-lite",
   ]);
   assert.deepEqual(t.VISION_MODEL_CHAIN, [
-    "google/gemma-4-31b-it:free",
-    "google/gemma-4-26b-a4b-it:free",
-    "particle-ai/particle-1:free",
+    "google/gemini-2.5-flash-lite",
+    "google/gemma-4-26b-a4b-it",
+    "google/gemini-3.1-flash-lite",
   ]);
   for (const model of [...t.TEXT_MODEL_CHAIN, ...t.VISION_MODEL_CHAIN]) {
-    assert.ok(model.endsWith(":free"), `Expected :free model, got ${model}`);
-    assert.notEqual(model, "openrouter/free", "Must not include wildcard openrouter/free");
-    assert.ok(!model.startsWith("baidu/"), `Must not include baidu model ${model}`);
-    assert.notEqual(model, "dots-studio/dots-3-note-preview:free");
-    assert.notEqual(model, "inclusionai/ling-3.2-flash:free");
-    assert.notEqual(model, "nvidia/nemotron-3.5-super-vl:free");
-    assert.notEqual(model, "nvidia/nemotron-3.5-lightning:free");
+    assert.ok(t.STRUCTURED_MODELS.has(model), `Expected structured output support for ${model}`);
+    assert.ok(t.JSON_OBJECT_MODELS.has(model), `Expected JSON object support for ${model}`);
   }
 
-  assert.ok(t.STRUCTURED_MODELS.has("google/gemini-2.5-flash-lite"));
-  assert.ok(t.STRUCTURED_MODELS.has("google/gemini-2.5-flash"));
+  const deepSeekReq = t.geminiBodyToOpenAI(
+    { contents: [{ role: "user", parts: [{ text: "hello" }] }], generationConfig: { responseMimeType: "application/json" } },
+    { streaming: false, model: "deepseek/deepseek-v4-flash" }
+  );
+  assert.deepEqual(deepSeekReq.reasoning, { enabled: false });
+  assert.deepEqual(deepSeekReq.provider, { data_collection: "deny" });
+
   assert.equal(t.STRUCTURED_MODELS.has("openrouter/free"), false);
   assert.equal(t.STRUCTURED_MODELS.has("baidu/ernie-5.5-flash-preview:free"), false);
-
-  assert.ok(t.JSON_OBJECT_MODELS.has("recursive/flint-v1.0:free"));
-  assert.ok(t.JSON_OBJECT_MODELS.has("google/gemma-4-31b-it:free"));
-  assert.ok(t.JSON_OBJECT_MODELS.has("google/gemma-4-26b-a4b-it:free"));
-  assert.ok(t.JSON_OBJECT_MODELS.has("particle-ai/particle-1:free"));
-  assert.ok(t.JSON_OBJECT_MODELS.has("google/gemini-2.5-flash-lite"));
-  assert.ok(t.JSON_OBJECT_MODELS.has("google/gemini-2.5-flash"));
   assert.equal(t.JSON_OBJECT_MODELS.has("nvidia/nemotron-3.5-lightning:free"), false);
 });
 
@@ -102,12 +94,18 @@ test("modelChainForRequest chooses vision vs text chain and supports Firestore o
       },
     ],
   };
-  const weeklyChain = t.modelChainForRequest(weeklyPlanReq);
+  const weeklyChain = t.modelChainForRequest(weeklyPlanReq, {
+    textModels: [
+      "recursive/flint-v1.0:free",
+      "google/gemma-4-31b-it:free",
+      "particle-ai/particle-1:free",
+    ],
+  });
   assert.equal(weeklyChain[0], "google/gemma-4-31b-it:free");
   assert.ok(
     weeklyChain.indexOf("particle-ai/particle-1:free") <
       weeklyChain.indexOf("recursive/flint-v1.0:free"),
-    "Heavy 7-day plans must prioritize Particle AI before slow-timing-out recursive/flint-v1.0:free"
+    "Heavy 7-day plans must prioritize faster models before slow-timing-out recursive/flint-v1.0:free"
   );
 });
 
@@ -1240,9 +1238,12 @@ test("modelChainForRequest appends deduplicated paid SLA fallback models only wh
   };
 
   const defaultText = t.modelChainForRequest(textReq, {});
-  assert.ok(defaultText.every((m) => m.endsWith(":free") || m === "openrouter/free"));
+  assert.deepEqual(defaultText, t.TEXT_MODEL_CHAIN);
 
-  const withPaidText = t.modelChainForRequest(textReq, { allowPaidFallback: true });
+  const withPaidText = t.modelChainForRequest(textReq, {
+    allowPaidFallback: true,
+    textModels: ["recursive/flint-v1.1:free"],
+  });
   assert.ok(t.PAID_TEXT_FALLBACK_MODELS.length >= 1);
   assert.deepEqual(
     withPaidText.slice(-t.PAID_TEXT_FALLBACK_MODELS.length),
