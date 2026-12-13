@@ -56,60 +56,65 @@ let fatSecretAuthModeCache = null;
 let aiSettingsCache = null;
 const AI_SETTINGS_CACHE_TTL_MS = 60_000;
 
-// Text fallback chain ordered by live data_collection: "deny" (no-training) availability & JSON support,
-// with $0 Particle AI fallback for heavy prompts (e.g. 7-day plan) when ZDR pools saturate/timeout.
+// Text fallback chain: DeepSeek Flash primary for fast, low-cost JSON/text, with Gemini Flash Lite safety net.
 const TEXT_MODEL_CHAIN = [
-  "recursive/flint-v1.0:free",
-  "google/gemma-4-31b-it:free",
-  "google/gemma-4-26b-a4b-it:free",
-  "particle-ai/particle-1:free",
+  "deepseek/deepseek-v4-flash",
+  "deepseek/deepseek-v4.1-flash",
+  "google/gemini-2.5-flash-lite",
 ];
 
-// Multimodal fallback chain for food/menu photos: ZDR models first, then $0 Particle AI free-tier vision fallback.
+// Multimodal fallback chain for food/menu photos: Gemini Flash Lite primary for accuracy & speed.
 const VISION_MODEL_CHAIN = [
-  "google/gemma-4-31b-it:free",
-  "google/gemma-4-26b-a4b-it:free",
-  "particle-ai/particle-1:free",
+  "google/gemini-2.5-flash-lite",
+  "google/gemma-4-26b-a4b-it",
+  "google/gemini-3.1-flash-lite",
 ];
 
-// Only models from disclosed partner vendors (Guideline 5.1.2 consent & Privacy Policy) are allowed
-// in dynamic Firestore overrides.
-const ALLOWED_MODEL_VENDORS = ["google/", "recursive/", "particle-ai/"];
+// Allowed partner vendors in dynamic Firestore overrides.
+const ALLOWED_MODEL_VENDORS = ["deepseek/", "google/", "recursive/", "particle-ai/"];
 
 // Free OpenRouter vision fallback models whose upstream pool requires OpenRouter's free-model
-// training/data policy (`data_collection: "allow"`), as disclosed in AIPhotoConsentSheet & Privacy Policy.
+// training/data policy (`data_collection: "allow"`).
 const OPENROUTER_ALLOW_DATA_COLLECTION_MODELS = new Set([
   "particle-ai/particle-1:free",
 ]);
 
-// Direct Google Cloud Vertex AI SLA fallback (enterprise DPA: no training / no retention).
-// Used when OpenRouter's free chain is rate-limited/unavailable and Vertex fallback is active.
+// Reasoning-capable DeepSeek Flash models must explicitly disable reasoning to return crisp, low-cost JSON.
+const REASONING_DISABLE_MODELS = new Set([
+  "deepseek/deepseek-v4-flash",
+  "deepseek/deepseek-v4.1-flash",
+]);
+
+// Direct Google Cloud Vertex AI SLA fallback (off unless explicitly opted in via Firestore config).
 const VERTEX_LOCATION = "us-central1";
 const VERTEX_FALLBACK_MODELS = [
   "gemini-2.5-flash-lite",
   "gemini-2.5-flash",
 ];
 
-// Paid OpenRouter SLA fallback (data_collection: "deny"). Appended after the free chain ONLY when explicitly opted-in.
-// Production defaults this OFF (zero OpenRouter spend); set config/food_ai_settings.allowPaidFallback = true
-// or FOOD_AI_ALLOW_PAID_FALLBACK=true to opt in without an iOS release.
+// Additional paid OpenRouter SLA fallback models (appended when allowPaidFallback is enabled).
 const PAID_TEXT_FALLBACK_MODELS = [
   "google/gemini-2.5-flash-lite",
-  "google/gemini-2.5-flash",
+  "google/gemini-3.1-flash-lite",
 ];
 
 const PAID_VISION_FALLBACK_MODELS = [
   "google/gemini-2.5-flash-lite",
-  "google/gemini-2.5-flash",
+  "google/gemini-3.1-flash-lite",
 ];
 
 const STRUCTURED_MODELS = new Set([
+  "deepseek/deepseek-v4-flash",
+  "deepseek/deepseek-v4.1-flash",
   "google/gemini-2.5-flash-lite",
+  "google/gemma-4-26b-a4b-it",
+  "google/gemini-3.1-flash-lite",
   "google/gemini-2.5-flash",
 ]);
 
 const JSON_OBJECT_MODELS = new Set([
   ...STRUCTURED_MODELS,
+  "recursive/flint-v1.1:free",
   "recursive/flint-v1.0:free",
   "google/gemma-4-31b-it:free",
   "google/gemma-4-26b-a4b-it:free",
@@ -495,7 +500,9 @@ function geminiBodyToOpenAI(body, { streaming, model }) {
       data_collection: OPENROUTER_ALLOW_DATA_COLLECTION_MODELS.has(model) ? "allow" : "deny",
     },
   };
-  if (OPENROUTER_ALLOW_DATA_COLLECTION_MODELS.has(model)) {
+  if (REASONING_DISABLE_MODELS.has(model)) {
+    openAIBody.reasoning = { enabled: false };
+  } else if (OPENROUTER_ALLOW_DATA_COLLECTION_MODELS.has(model)) {
     openAIBody.reasoning = { effort: "minimal" };
   }
   if (
@@ -753,7 +760,7 @@ async function loadAISettings() {
     const db = getFirestore();
     const snap = await db.collection("config").doc("food_ai_settings").get();
     const data = snap.exists ? snap.data() || {} : {};
-    const allowPaidModels = data.allowPaidModels === true;
+    const allowPaidModels = data.allowPaidModels !== false;
     const allowPaidFallback = resolveAllowPaidFallback(data.allowPaidFallback);
     const value = {
       weeklyLimit:

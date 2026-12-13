@@ -2,18 +2,268 @@ import SwiftUI
 import SwiftData
 import Observation
 
-struct Achievement: Identifiable {
+enum AchievementCategory: String, CaseIterable, Identifiable {
+    case streaks
+    case nutrition
+    case hydration
+    case milestones
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .streaks: return String(localized: "Streaks")
+        case .nutrition: return String(localized: "Nutrition")
+        case .hydration: return String(localized: "Hydration")
+        case .milestones: return String(localized: "Milestones")
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .streaks: return "flame.fill"
+        case .nutrition: return "fork.knife"
+        case .hydration: return "drop.fill"
+        case .milestones: return "crown.fill"
+        }
+    }
+}
+
+enum AchievementRarity: String, CaseIterable {
+    case common
+    case rare
+    case epic
+    case legendary
+
+    var title: String {
+        switch self {
+        case .common: return String(localized: "Common")
+        case .rare: return String(localized: "Rare")
+        case .epic: return String(localized: "Epic")
+        case .legendary: return String(localized: "Legendary")
+        }
+    }
+
+    var badgeColor: Color {
+        switch self {
+        case .common: return Color(red: 0.45, green: 0.72, blue: 0.62)
+        case .rare: return Color(red: 0.28, green: 0.62, blue: 0.96)
+        case .epic: return Color(red: 0.76, green: 0.42, blue: 0.96)
+        case .legendary: return Color(red: 1.0, green: 0.76, blue: 0.16)
+        }
+    }
+}
+
+struct AchievementProgress: Equatable {
+    let current: Int
+    let target: Int
+    let label: String
+
+    var ratio: Double {
+        guard target > 0 else { return 0 }
+        return min(1.0, max(0.0, Double(current) / Double(target)))
+    }
+}
+
+struct Achievement: Identifiable, Equatable {
     let id: String
     let title: String
     let description: String
     let icon: String
     let color: Color
+    let category: AchievementCategory
+    let rarity: AchievementRarity
+    let xpReward: Int
+
+    static func == (lhs: Achievement, rhs: Achievement) -> Bool {
+        lhs.id == rhs.id
+    }
 
     static let all: [Achievement] = [
-        Achievement(id: "first_log", title: String(localized: "First Step"), description: String(localized: "Log your first meal"), icon: "flag.fill", color: Color(red: 1.0, green: 0.22, blue: 0.52)),
-        Achievement(id: "streak_3", title: String(localized: "On Fire"), description: String(localized: "Reach a 3-day streak"), icon: "flame.fill", color: Color(red: 1.0, green: 0.58, blue: 0.0)),
-        Achievement(id: "streak_7", title: String(localized: "Unstoppable"), description: String(localized: "Reach a 7-day streak"), icon: "bolt.fill", color: Color(red: 1.0, green: 0.84, blue: 0.04)),
-        Achievement(id: "water_pro", title: String(localized: "Hydro Homie"), description: String(localized: "Drink 2.5L in a day"), icon: "drop.fill", color: .blue)
+        // Nutrition & Logging
+        Achievement(
+            id: "first_log",
+            title: String(localized: "First Step"),
+            description: String(localized: "Log your first meal"),
+            icon: "flag.fill",
+            color: Color(red: 1.0, green: 0.28, blue: 0.50),
+            category: .nutrition,
+            rarity: .common,
+            xpReward: 50
+        ),
+        Achievement(
+            id: "early_bird",
+            title: String(localized: "Sunrise Fuel"),
+            description: String(localized: "Log a nutritious breakfast"),
+            icon: "sunrise.fill",
+            color: Color(red: 1.0, green: 0.62, blue: 0.22),
+            category: .nutrition,
+            rarity: .common,
+            xpReward: 75
+        ),
+        Achievement(
+            id: "full_day_logger",
+            title: String(localized: "Full Plate"),
+            description: String(localized: "Log 3 different meals in one day"),
+            icon: "fork.knife",
+            color: Color(red: 0.96, green: 0.44, blue: 0.32),
+            category: .nutrition,
+            rarity: .common,
+            xpReward: 75
+        ),
+        Achievement(
+            id: "protein_hit",
+            title: String(localized: "Protein Builder"),
+            description: String(localized: "Hit your daily protein target"),
+            icon: "bolt.heart.fill",
+            color: Color(red: 0.95, green: 0.34, blue: 0.42),
+            category: .nutrition,
+            rarity: .rare,
+            xpReward: 100
+        ),
+        Achievement(
+            id: "balanced_macro",
+            title: String(localized: "Macro Architect"),
+            description: String(localized: "Finish a day within 10% of your calorie goal"),
+            icon: "scale.3d",
+            color: Color(red: 0.24, green: 0.72, blue: 0.56),
+            category: .nutrition,
+            rarity: .rare,
+            xpReward: 150
+        ),
+        Achievement(
+            id: "micro_master",
+            title: String(localized: "Micronutrient Hero"),
+            description: String(localized: "Reach 25 g of fiber in a single day"),
+            icon: "leaf.fill",
+            color: Color(red: 0.20, green: 0.76, blue: 0.44),
+            category: .nutrition,
+            rarity: .epic,
+            xpReward: 200
+        ),
+        Achievement(
+            id: "protein_week",
+            title: String(localized: "Anabolic Week"),
+            description: String(localized: "Hit your protein target on 5 days"),
+            icon: "trophy.fill",
+            color: Color(red: 0.98, green: 0.55, blue: 0.18),
+            category: .nutrition,
+            rarity: .epic,
+            xpReward: 250
+        ),
+        Achievement(
+            id: "meals_25",
+            title: String(localized: "Habitual Tracker"),
+            description: String(localized: "Log 25 meals in your journal"),
+            icon: "checklist",
+            color: Color(red: 0.36, green: 0.58, blue: 0.96),
+            category: .milestones,
+            rarity: .rare,
+            xpReward: 150
+        ),
+        Achievement(
+            id: "meals_100",
+            title: String(localized: "Centurion Logger"),
+            description: String(localized: "Log 100 meals in your journal"),
+            icon: "crown.fill",
+            color: Color(red: 1.0, green: 0.76, blue: 0.14),
+            category: .milestones,
+            rarity: .legendary,
+            xpReward: 400
+        ),
+        // Streaks & Consistency
+        Achievement(
+            id: "streak_3",
+            title: String(localized: "On Fire"),
+            description: String(localized: "Reach a 3-day streak"),
+            icon: "flame.fill",
+            color: Color(red: 1.0, green: 0.54, blue: 0.08),
+            category: .streaks,
+            rarity: .common,
+            xpReward: 75
+        ),
+        Achievement(
+            id: "streak_7",
+            title: String(localized: "Unstoppable"),
+            description: String(localized: "Reach a 7-day streak"),
+            icon: "bolt.fill",
+            color: Color(red: 1.0, green: 0.80, blue: 0.08),
+            category: .streaks,
+            rarity: .rare,
+            xpReward: 150
+        ),
+        Achievement(
+            id: "streak_14",
+            title: String(localized: "Fortnight Force"),
+            description: String(localized: "Maintain a 14-day logging streak"),
+            icon: "sparkles",
+            color: Color(red: 0.74, green: 0.44, blue: 0.98),
+            category: .streaks,
+            rarity: .epic,
+            xpReward: 250
+        ),
+        Achievement(
+            id: "streak_30",
+            title: String(localized: "Iron Discipline"),
+            description: String(localized: "Maintain a 30-day logging streak"),
+            icon: "shield.fill",
+            color: Color(red: 1.0, green: 0.72, blue: 0.16),
+            category: .streaks,
+            rarity: .legendary,
+            xpReward: 500
+        ),
+        // Hydration
+        Achievement(
+            id: "water_starter",
+            title: String(localized: "First Splash"),
+            description: String(localized: "Log 1.0 L of water in a day"),
+            icon: "drop.halffull",
+            color: Color(red: 0.28, green: 0.74, blue: 0.98),
+            category: .hydration,
+            rarity: .common,
+            xpReward: 50
+        ),
+        Achievement(
+            id: "water_pro",
+            title: String(localized: "Hydro Homie"),
+            description: String(localized: "Drink 2.5L in a day"),
+            icon: "drop.fill",
+            color: Color(red: 0.14, green: 0.56, blue: 0.98),
+            category: .hydration,
+            rarity: .rare,
+            xpReward: 125
+        ),
+        Achievement(
+            id: "water_streak_5",
+            title: String(localized: "Ocean Flow"),
+            description: String(localized: "Reach 2.0 L of water on 5 different days"),
+            icon: "water.waves",
+            color: Color(red: 0.08, green: 0.72, blue: 0.84),
+            category: .hydration,
+            rarity: .epic,
+            xpReward: 250
+        ),
+        // Milestones & Activity
+        Achievement(
+            id: "active_burner",
+            title: String(localized: "Calorie Furnace"),
+            description: String(localized: "Burn 400+ active kcal in a single day"),
+            icon: "figure.run",
+            color: Color(red: 1.0, green: 0.42, blue: 0.24),
+            category: .milestones,
+            rarity: .rare,
+            xpReward: 150
+        ),
+        Achievement(
+            id: "xp_master",
+            title: String(localized: "Nutrition Legend"),
+            description: String(localized: "Reach Level 5 or earn 2,000+ XP"),
+            icon: "star.circle.fill",
+            color: Color(red: 1.0, green: 0.82, blue: 0.22),
+            category: .milestones,
+            rarity: .legendary,
+            xpReward: 300
+        )
     ]
 }
 

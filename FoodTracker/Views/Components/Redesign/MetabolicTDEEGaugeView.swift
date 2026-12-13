@@ -2,27 +2,41 @@ import SwiftUI
 import SwiftData
 import Charts
 
-// MARK: - Metabolic TDEE & Goal Archetype Card View
+// MARK: - Metabolic TDEE & Goal Strategy Card View
 struct MetabolicTDEEGaugeView: View {
     @Environment(\.modelContext) private var context
+    @AppStorage("useMetricSystem") private var useMetricSystem: Bool = true
     @Bindable var user: User
     let currentWeight: Double
     let targetWeight: Double?
-    
-    @State private var selectedArchetype: GoalArchetype = .cut
-    
+
+    @State private var selectedArchetype: GoalArchetype = .longevity
+    @State private var feedbackMessage: String? = nil
+    @State private var feedbackTask: Task<Void, Never>? = nil
+
     enum GoalArchetype: String, CaseIterable, Identifiable {
         case cut = "Cut"
         case leanBulk = "Lean Bulk"
         case longevity = "Longevity"
-        
+
+        /// Natural left-to-right display progression: Lose -> Maintain -> Gain.
+        static let displayOrder: [GoalArchetype] = [.cut, .longevity, .leanBulk]
+
         var id: String { rawValue }
-        
+
+        var shortTitle: String {
+            switch self {
+            case .cut: return String(localized: "Lose")
+            case .longevity: return String(localized: "Maintain")
+            case .leanBulk: return String(localized: "Gain")
+            }
+        }
+
         var localizedTitle: String {
             switch self {
-            case .cut: return String(localized: "Cut / Fat Loss")
-            case .leanBulk: return String(localized: "Lean Bulk")
-            case .longevity: return String(localized: "Maintain")
+            case .cut: return String(localized: "Lose Weight")
+            case .leanBulk: return String(localized: "Gain Weight")
+            case .longevity: return String(localized: "Maintain Weight")
             }
         }
 
@@ -35,21 +49,46 @@ struct MetabolicTDEEGaugeView: View {
         }
 
         static func from(goalType: String?) -> GoalArchetype {
-            switch goalType {
+            switch goalType?.lowercased() {
             case "lose": return .cut
             case "gain": return .leanBulk
             default: return .longevity
             }
         }
-        
+
         var icon: String {
             switch self {
-            case .cut: return "flame.fill"
-            case .leanBulk: return "dumbbell.fill"
-            case .longevity: return "heart.circle.fill"
+            case .cut: return "arrow.down.right.circle.fill"
+            case .longevity: return "equal.circle.fill"
+            case .leanBulk: return "arrow.up.right.circle.fill"
             }
         }
-        
+
+        var dailyCalorieDelta: Int {
+            switch self {
+            case .cut: return -450
+            case .longevity: return 0
+            case .leanBulk: return 350
+            }
+        }
+
+        /// Approximate weekly tissue change in kg (7,700 kcal ≈ 1 kg).
+        var estimatedWeeklyPaceKg: Double {
+            switch self {
+            case .cut: return -0.4
+            case .longevity: return 0.0
+            case .leanBulk: return 0.3
+            }
+        }
+
+        var deltaPillText: String {
+            switch self {
+            case .cut: return "-450 \(String(localized: "kcal"))"
+            case .longevity: return "TDEE"
+            case .leanBulk: return "+350 \(String(localized: "kcal"))"
+            }
+        }
+
         var subtitle: String {
             switch self {
             case .cut: return String(localized: "-450 kcal deficit")
@@ -57,16 +96,31 @@ struct MetabolicTDEEGaugeView: View {
             case .longevity: return String(localized: "Maintenance")
             }
         }
-        
+
+        func paceLabel(useMetric: Bool) -> String {
+            switch self {
+            case .longevity:
+                return String(localized: "Steady weight")
+            case .cut:
+                let val = useMetric ? 0.4 : 0.9
+                let unit = useMetric ? String(localized: "kg") : String(localized: "lb")
+                return String(format: "~%.1f %@/%@", val, unit, String(localized: "wk"))
+            case .leanBulk:
+                let val = useMetric ? 0.3 : 0.7
+                let unit = useMetric ? String(localized: "kg") : String(localized: "lb")
+                return String(format: "~%.1f %@/%@", val, unit, String(localized: "wk"))
+            }
+        }
+
         @MainActor var color: Color {
             switch self {
-            case .cut: return EditorialPalette.oceanSlate
-            case .leanBulk: return EditorialPalette.emerald
-            case .longevity: return Color.themePink
+            case .cut: return EditorialPalette.softPeach
+            case .longevity: return EditorialPalette.forest
+            case .leanBulk: return EditorialPalette.oceanSlate
             }
         }
     }
-    
+
     static func applyArchetype(_ archetype: GoalArchetype, to user: User) {
         let previousCalories = user.dailyCaloriesGoal
         user.weightGoalType = archetype.goalTypeKey
@@ -105,7 +159,7 @@ struct MetabolicTDEEGaugeView: View {
         let multiplier = user.activityMultiplier > 0 ? user.activityMultiplier : 1.3
         return Int(bmr * multiplier)
     }
-    
+
     private var targetCalorieRecommendation: Int {
         switch selectedArchetype {
         case .cut: return max(1200, tdeeValue - 450)
@@ -113,150 +167,273 @@ struct MetabolicTDEEGaugeView: View {
         case .longevity: return max(1200, tdeeValue)
         }
     }
-    
+
+    private var activeDailyCalories: Int {
+        user.dailyCaloriesGoal > 0 ? user.dailyCaloriesGoal : targetCalorieRecommendation
+    }
+
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 18) {
             // Section Header
-            HStack {
+            HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(String(localized: "METABOLIC ENGINE"))
-                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                    Text(String(localized: "DAILY CALORIE PLAN"))
+                        .font(.system(size: 10.5, weight: .black, design: .monospaced))
                         .foregroundStyle(selectedArchetype.color)
-                    Text(String(localized: "Target Strategy"))
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
-                        .foregroundStyle(Color.primary)
+                    Text(String(localized: "Choose Your Goal"))
+                        .font(.system(size: 19, weight: .bold, design: .rounded))
+                        .foregroundStyle(EditorialPalette.inkPrimary)
                 }
+
                 Spacer()
+
+                Text(selectedArchetype.paceLabel(useMetric: useMetricSystem))
+                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(selectedArchetype.color)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(selectedArchetype.color.opacity(0.12))
+                    .clipShape(Capsule())
             }
-            
-            // Goal Archetypes Grid
+
+            // Equal-Height 3-Button Strategy Selector (Lose | Maintain | Gain)
             HStack(spacing: 10) {
-                ForEach(GoalArchetype.allCases) { archetype in
+                ForEach(GoalArchetype.displayOrder) { archetype in
+                    let isSelected = selectedArchetype == archetype
                     Button(action: {
-                        let generator = UIImpactFeedbackGenerator(style: .medium)
-                        generator.prepare()
-                        generator.impactOccurred()
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                            selectedArchetype = archetype
-                            Self.applyArchetype(archetype, to: user)
-                            try? context.save()
-                            WidgetReloader.reloadAll()
-                        }
+                        selectStrategy(archetype)
                     }) {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(spacing: 8) {
                             ZStack {
                                 Circle()
-                                    .fill(archetype.color.opacity(0.18))
-                                    .frame(width: 32, height: 32)
+                                    .fill(isSelected ? archetype.color.opacity(0.24) : archetype.color.opacity(0.12))
+                                    .frame(width: 34, height: 34)
                                 Image(systemName: archetype.icon)
-                                    .font(.system(size: 14, weight: .bold))
+                                    .font(.system(size: 16, weight: .bold))
                                     .foregroundStyle(archetype.color)
                             }
-                            
-                            Text(archetype.localizedTitle)
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color.primary)
-                            
-                            Text(archetype.subtitle)
-                                .font(.system(size: 10, weight: .medium, design: .rounded))
-                                .foregroundStyle(Color.secondary)
-                                .lineLimit(1)
+
+                            VStack(spacing: 2) {
+                                Text(archetype.shortTitle)
+                                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                                    .foregroundStyle(isSelected ? EditorialPalette.oat : EditorialPalette.inkPrimary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+
+                                Text(archetype.deltaPillText)
+                                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(isSelected ? EditorialPalette.oat.opacity(0.75) : EditorialPalette.inkSecondary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
+                        .frame(maxWidth: .infinity, minHeight: 92)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 10)
                         .background(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(selectedArchetype == archetype ? archetype.color.opacity(0.12) : Color(UIColor.tertiarySystemGroupedBackground))
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .fill(isSelected ? EditorialPalette.cardDark : Color(UIColor.tertiarySystemGroupedBackground))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(selectedArchetype == archetype ? archetype.color : Color.clear, lineWidth: 1.5)
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .strokeBorder(
+                                    isSelected ? archetype.color.opacity(0.85) : EditorialPalette.hairlineLight,
+                                    lineWidth: isSelected ? 1.6 : 0.75
+                                )
+                        )
+                        .shadow(
+                            color: isSelected ? archetype.color.opacity(0.20) : Color.clear,
+                            radius: 10,
+                            y: 4
                         )
                     }
-                    .buttonStyle(PlainButtonStyle())
+                    .buttonStyle(BounceButtonStyle())
                 }
             }
-            
-            // TDEE & Deficit Gauge Display
-            VStack(spacing: 12) {
-                HStack(alignment: .bottom) {
+
+            // Active Calorie Breakdown + TDEE Reference Gauge + Live Macros
+            VStack(spacing: 14) {
+                HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(localized: "Maintenance (TDEE)"))
-                            .font(.system(size: 12, weight: .medium, design: .rounded))
-                            .foregroundStyle(Color.secondary)
-                        
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(EditorialPalette.inkSecondary)
+
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text("\(tdeeValue)")
-                                .font(.system(size: 28, weight: .heavy, design: .rounded))
-                                .foregroundStyle(Color.primary)
-                            Text(String(localized: "kcal/day"))
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                .foregroundStyle(Color.secondary)
+                                .font(.system(size: 23, weight: .heavy, design: .rounded))
+                                .foregroundStyle(EditorialPalette.inkPrimary)
+                                .contentTransition(.numericText())
+                            Text(String(localized: "kcal"))
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(EditorialPalette.inkSecondary)
                         }
                     }
-                    
-                    Spacer()
-                    
+
+                    Spacer(minLength: 4)
+
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(EditorialPalette.inkSecondary.opacity(0.55))
+
+                    Spacer(minLength: 4)
+
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(String(localized: "Recommended"))
-                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                        Text(String(localized: "Daily Goal"))
+                            .font(.system(size: 11.5, weight: .bold, design: .rounded))
                             .foregroundStyle(selectedArchetype.color)
-                        
+
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text("\(targetCalorieRecommendation)")
-                                .font(.system(size: 28, weight: .heavy, design: .rounded))
+                            Text("\(activeDailyCalories)")
+                                .font(.system(size: 26, weight: .black, design: .rounded))
                                 .foregroundStyle(selectedArchetype.color)
+                                .contentTransition(.numericText())
                             Text(String(localized: "kcal"))
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
                                 .foregroundStyle(selectedArchetype.color)
                         }
                     }
                 }
-                
-                // Visual Gauge Bar
+
+                // Comparative Gauge Bar with TDEE Marker
                 GeometryReader { geo in
                     let width = geo.size.width
-                    let ratio = min(max(Double(targetCalorieRecommendation) / Double(max(tdeeValue + 500, 1)), 0.1), 1.0)
-                    
+                    let maxScale = Double(max(tdeeValue + 500, activeDailyCalories + 100, 1))
+                    let goalRatio = min(max(Double(activeDailyCalories) / maxScale, 0.12), 1.0)
+                    let tdeeRatio = min(max(Double(tdeeValue) / maxScale, 0.12), 0.96)
+
                     ZStack(alignment: .leading) {
                         Capsule()
-                            .fill(Color.primary.opacity(0.08))
+                            .fill(Color.black.opacity(0.07))
                             .frame(height: 8)
-                        
+
                         Capsule()
                             .fill(
                                 LinearGradient(
-                                    colors: [selectedArchetype.color.opacity(0.7), selectedArchetype.color],
+                                    colors: [selectedArchetype.color.opacity(0.72), selectedArchetype.color],
                                     startPoint: .leading,
                                     endPoint: .trailing
                                 )
                             )
-                            .frame(width: width * CGFloat(ratio), height: 8)
+                            .frame(width: width * CGFloat(goalRatio), height: 8)
+
+                        // TDEE reference tick
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(EditorialPalette.inkPrimary.opacity(0.65))
+                            .frame(width: 2.5, height: 14)
+                            .offset(x: max(0, min(width - 2.5, width * CGFloat(tdeeRatio) - 1.25)))
                     }
                 }
-                .frame(height: 8)
+                .frame(height: 14)
+
+                // Live Recalculated Macro Targets Strip
+                HStack(spacing: 8) {
+                    macroChip(
+                        label: String(localized: "Protein"),
+                        grams: Int(user.targetProtein.rounded()),
+                        dotColor: EditorialPalette.softPeach
+                    )
+                    macroChip(
+                        label: String(localized: "Fats"),
+                        grams: Int(user.targetFats.rounded()),
+                        dotColor: EditorialPalette.warmAmber
+                    )
+                    macroChip(
+                        label: String(localized: "Carbs"),
+                        grams: Int(user.targetCarbs.rounded()),
+                        dotColor: EditorialPalette.oceanSlate
+                    )
+                }
             }
             .padding(16)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(Color(UIColor.tertiarySystemGroupedBackground))
             )
+
+            // Instant confirmation feedback pill on strategy change
+            if let feedbackMessage {
+                HStack(spacing: 7) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(EditorialPalette.emerald)
+                    Text(feedbackMessage)
+                        .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(EditorialPalette.inkPrimary)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background(EditorialPalette.emerald.opacity(0.11))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
         .padding(20)
         .background(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(Color(UIColor.secondarySystemGroupedBackground))
+                .fill(Color.white.opacity(0.94))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(selectedArchetype.color.opacity(0.25), lineWidth: 1.2)
+                .strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.75)
         )
-        .shadow(color: Color.black.opacity(0.04), radius: 15, y: 6)
+        .shadow(color: Color.black.opacity(0.04), radius: 14, y: 6)
         .onAppear {
             selectedArchetype = GoalArchetype.from(goalType: user.weightGoalType)
         }
         .onChange(of: user.weightGoalType) { _, newValue in
             selectedArchetype = GoalArchetype.from(goalType: newValue)
         }
+        .onDisappear {
+            feedbackTask?.cancel()
+        }
+    }
+
+    private func selectStrategy(_ archetype: GoalArchetype) {
+        HapticManager.shared.impact(style: .medium)
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) {
+            selectedArchetype = archetype
+            Self.applyArchetype(archetype, to: user)
+            try? context.save()
+            WidgetReloader.reloadAll()
+            feedbackMessage = String(format: String(localized: "Goal updated • %lld kcal/day"), user.dailyCaloriesGoal)
+        }
+        feedbackTask?.cancel()
+        feedbackTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2.6))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.25)) {
+                feedbackMessage = nil
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func macroChip(label: String, grams: Int, dotColor: Color) -> some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(dotColor)
+                .frame(width: 7, height: 7)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label)
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundStyle(EditorialPalette.inkSecondary)
+                    .lineLimit(1)
+                Text("\(grams)g")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(EditorialPalette.inkPrimary)
+                    .contentTransition(.numericText())
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color.white.opacity(0.9))
+        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .strokeBorder(EditorialPalette.hairlineLight, lineWidth: 0.6)
+        )
     }
 }

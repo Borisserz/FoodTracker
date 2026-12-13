@@ -23,9 +23,9 @@ struct MealShareCard: View {
 
     private var funComparisonLabel: String {
         let cals = summary.totalCalories
-        guard cals > 0 else { return "REST & RECOVERY DAY" }
+        guard cals > 0 else { return String(localized: "REST & RECOVERY DAY") }
         let runMinutes = max(5, Int((Double(cals) / 10.5).rounded()))
-        return "FUEL FOR ~\(runMinutes) MIN OF RUNNING"
+        return String(format: String(localized: "FUEL FOR ~%lld MIN OF RUNNING"), runMinutes)
     }
 
     var body: some View {
@@ -155,7 +155,7 @@ struct MealShareCard: View {
             Circle()
                 .fill(color)
                 .frame(width: 6, height: 6)
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.system(size: 10, weight: .bold, design: .rounded))
                 .tracking(1)
                 .foregroundColor(EditorialPalette.oat.opacity(0.65))
@@ -205,7 +205,7 @@ struct MealShareCard: View {
 
                 Spacer()
 
-                Text("\(loggedMeals.count) ENTRIES")
+                Text(String(format: String(localized: "%lld ENTRIES"), loggedMeals.count))
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .foregroundColor(EditorialPalette.emerald)
             }

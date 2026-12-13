@@ -410,7 +410,7 @@ struct FullCalendarSheet: View {
                     HStack(spacing: 5) {
                         Image(systemName: calendarSync.isAuthorized ? "calendar.badge.checkmark" : "calendar.badge.plus")
                             .font(.system(size: 12, weight: .bold))
-                        Text(calendarSync.isAuthorized ? "iCloud Synced" : "Apple Calendar")
+                        Text(calendarSync.isAuthorized ? String(localized: "Calendar Synced") : String(localized: "Apple Calendar"))
                             .font(.system(size: 11.5, weight: .bold, design: .rounded))
                     }
                     .foregroundColor(calendarSync.isAuthorized ? .green : .themePink)
@@ -572,7 +572,11 @@ struct FullCalendarSheet: View {
             // Primary Open Day CTA (single clean button)
             Button(action: { commitAndDismiss(previewDate) }) {
                 HStack(spacing: 8) {
-                    Text(calendar.isDateInToday(previewDate) ? "Open Today" : "Open \(Self.shortDateFormatter.string(from: previewDate))")
+                    Text(
+                        calendar.isDateInToday(previewDate)
+                        ? String(localized: "Open Today")
+                        : String(format: String(localized: "Open %@"), Self.shortDateFormatter.string(from: previewDate))
+                    )
                         .font(.system(size: 16, weight: .bold, design: .rounded))
                     Image(systemName: "arrow.right.circle.fill")
                         .font(.system(size: 16, weight: .semibold))
@@ -589,6 +593,16 @@ struct FullCalendarSheet: View {
             .padding(.bottom, 18)
         }
         .background(Color.themeBg.ignoresSafeArea())
+        .alert(String(localized: "Calendar Access Disabled"), isPresented: $calendarSync.showPermissionDeniedAlert) {
+            Button(String(localized: "Open Settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button(String(localized: "Cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "Enable Calendar access in iOS Settings to view your schedule alongside your nutrition journal and save daily summaries."))
+        }
     }
 
     @ViewBuilder
@@ -616,14 +630,17 @@ struct FullCalendarSheet: View {
 
                     // Monthly Mini-Stats Row
                     HStack(spacing: 10) {
-                        Label("\(stats.trackedDays)d tracked", systemImage: "checkmark.seal.fill")
+                        Label(
+                            String(format: String(localized: "%lldd tracked"), stats.trackedDays),
+                            systemImage: "checkmark.seal.fill"
+                        )
                             .font(.system(size: 11, weight: .semibold, design: .rounded))
                             .foregroundColor(.green)
 
                         if stats.avgCalories > 0 {
                             Text("•")
                                 .foregroundColor(.secondary.opacity(0.5))
-                            Text("avg \(stats.avgCalories) kcal")
+                            Text(String(format: String(localized: "avg %lld kcal"), stats.avgCalories))
                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                                 .foregroundColor(.secondary)
                         }
@@ -856,7 +873,11 @@ struct FullCalendarSheet: View {
                             .foregroundColor(.secondary)
                             .lineLimit(1)
                     } else {
-                        Text(waterL > 0 ? "Hydration: \(String(format: "%.1fL", waterL)) • No meals logged" : "No meals logged for this day")
+                        Text(
+                            waterL > 0
+                            ? String(format: String(localized: "Hydration: %@ • No meals logged"), String(format: "%.1fL", waterL))
+                            : String(localized: "No meals logged for this day")
+                        )
                             .font(.system(size: 11.5, weight: .medium, design: .rounded))
                             .foregroundColor(.secondary)
                     }
@@ -900,7 +921,14 @@ struct FullCalendarSheet: View {
                                 Circle()
                                     .fill(Color(cgColor: event.calendar.cgColor))
                                     .frame(width: 6, height: 6)
-                                Text(event.isAllDay ? event.title : "\(Self.eventTimeFormatter.string(from: event.startDate)) \(event.title)")
+                                Text(
+                                    AppleCalendarSyncManager.formattedEventLabel(
+                                        title: event.title,
+                                        isAllDay: event.isAllDay,
+                                        startDate: event.startDate,
+                                        timeFormatter: Self.eventTimeFormatter
+                                    )
+                                )
                                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                                     .foregroundColor(.primary.opacity(0.85))
                                     .lineLimit(1)
@@ -1339,8 +1367,27 @@ private struct SketchbookWireArcShape: Shape {
 final class AppleCalendarSyncManager {
     private let eventStore = EKEventStore()
     var isAuthorized: Bool = false
+    var showPermissionDeniedAlert: Bool = false
     var eventsByDay: [Date: [EKEvent]] = [:]
     var lastSavedDay: Date?
+
+    nonisolated static func isDeniedStatus(_ status: EKAuthorizationStatus) -> Bool {
+        status == .denied || status == .restricted
+    }
+
+    nonisolated static func formattedEventLabel(
+        title: String?,
+        isAllDay: Bool,
+        startDate: Date,
+        timeFormatter: DateFormatter
+    ) -> String {
+        let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let resolvedTitle = trimmed.isEmpty ? String(localized: "Calendar Event") : trimmed
+        if isAllDay {
+            return resolvedTitle
+        }
+        return "\(timeFormatter.string(from: startDate)) \(resolvedTitle)"
+    }
 
     private var hasCalendarPermission: Bool {
         let status = EKEventStore.authorizationStatus(for: .event)
@@ -1366,6 +1413,13 @@ final class AppleCalendarSyncManager {
             return
         }
 
+        let currentStatus = EKEventStore.authorizationStatus(for: .event)
+        if Self.isDeniedStatus(currentStatus) {
+            isAuthorized = false
+            showPermissionDeniedAlert = true
+            return
+        }
+
         do {
             let granted: Bool
             if #available(iOS 17.0, *) {
@@ -1384,6 +1438,8 @@ final class AppleCalendarSyncManager {
             isAuthorized = granted
             if granted {
                 loadEvents(for: month)
+            } else if Self.isDeniedStatus(EKEventStore.authorizationStatus(for: .event)) {
+                showPermissionDeniedAlert = true
             }
         } catch {
             isAuthorized = false
