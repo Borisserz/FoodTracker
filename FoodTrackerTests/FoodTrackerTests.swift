@@ -1357,4 +1357,129 @@ final class AppStoreReadinessTests: XCTestCase {
             }
         }
     }
+
+    func testFoodDetailNutritionWeightlessServingScalingPreservesZeroWeight() {
+        let weightlessFood = FoodItem(
+            name: "Protein Bar",
+            weight: 0,
+            calories: 200,
+            protein: 20,
+            fats: 7,
+            carbs: 18,
+            fiber: 4
+        )
+        let twoServings = FoodDetailNutritionView.scaledNutrition(
+            for: weightlessFood,
+            targetWeight: 100,
+            servingMultiplier: 2.0
+        )
+        XCTAssertEqual(twoServings.calories, 400)
+        XCTAssertEqual(twoServings.protein, 40.0, accuracy: 0.001)
+        XCTAssertEqual(twoServings.fats, 14.0, accuracy: 0.001)
+        XCTAssertEqual(twoServings.carbs, 36.0, accuracy: 0.001)
+        XCTAssertEqual(twoServings.fiber, 8.0, accuracy: 0.001)
+        XCTAssertEqual(
+            FoodDetailNutritionView.resolvedSavedWeight(originalWeight: weightlessFood.weight, scaledWeight: twoServings.weight),
+            0.0,
+            accuracy: 0.001
+        )
+
+        let weightedFood = FoodItem(
+            name: "Chicken Breast",
+            weight: 100,
+            calories: 165,
+            protein: 31,
+            fats: 3.6,
+            carbs: 0
+        )
+        let scaledWeighted = FoodDetailNutritionView.scaledNutrition(
+            for: weightedFood,
+            targetWeight: 150,
+            servingMultiplier: 1.0
+        )
+        XCTAssertEqual(scaledWeighted.calories, 248)
+        XCTAssertEqual(
+            FoodDetailNutritionView.resolvedSavedWeight(originalWeight: weightedFood.weight, scaledWeight: scaledWeighted.weight),
+            150.0,
+            accuracy: 0.001
+        )
+    }
+
+    func testV21EditorialUIKeysLocalizedAcrossAllSevenLocales() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let catalogURL = projectRoot.appendingPathComponent("Localizable.xcstrings")
+        let data = try Data(contentsOf: catalogURL)
+        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let strings = try XCTUnwrap(json["strings"] as? [String: Any])
+
+        let requiredKeys = [
+            "AI Dish Coach",
+            "Step-by-step recipe & prep",
+            "7-Day Plan",
+            "7-Day AI Menu",
+            "Added to List",
+            "Add to List",
+            "Show Less",
+            "Read More",
+            "Servings",
+            "1 serving",
+            "%@ servings",
+            "All items checked",
+            "Analyzing your meal...\nEstimating calories and macros",
+            "Reading menu...\nFinding balanced options",
+            "Before and after comparison",
+            "%lld percent",
+            "Capture photo",
+            "Choose photo from library",
+            "Close scanner",
+            "Enter food manually",
+            "Turn off flash",
+            "Turn on flash",
+            "Send message",
+            "Share daily summary",
+            "Open profile",
+            "Shopping list",
+            "Shopping List",
+            "Share Shopping List",
+            "Your Cart Is Empty",
+            "Add items manually or export ingredients directly from recipes.",
+            "Clear Completed Items?",
+            "Clear %lld Completed",
+            "Completed (%lld)",
+            "To Buy (%lld)",
+            "Daily Caloric Intake • Touch chart to inspect",
+            "%@ • %lld kcal",
+            "Don't forget to drink water to stay hydrated.",
+            "Ready to log your first meal today?",
+            "Slightly over limit, tomorrow is a fresh start.",
+            "Good morning, %@",
+            "Good afternoon, %@",
+            "Good evening, %@",
+            "Hello, %@",
+            "Next summary page",
+            "Previous summary page",
+            "No activity yet",
+            "%lld%% of Total",
+            "Proceed & Start",
+            "Fasting for 24 hours or longer is an advanced protocol. Ensure you stay hydrated with electrolytes and consult a healthcare professional if you have any medical conditions.",
+            "%lld kcal / day",
+            "Extended Fast Safety Notice",
+            "Groceries",
+            "Explore",
+            "%lld day streak"
+        ]
+
+        for key in requiredKeys {
+            let entry = try XCTUnwrap(strings[key] as? [String: Any], "Missing localization key: \(key)")
+            let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any], "Missing localizations for: \(key)")
+            for locale in ["en", "ru", "de", "es", "fr", "it", "pt-PT"] {
+                let locDict = try XCTUnwrap(localizations[locale] as? [String: Any], "Missing \(locale) for: \(key)")
+                let unit = try XCTUnwrap(locDict["stringUnit"] as? [String: Any])
+                let val = unit["value"] as? String ?? ""
+                XCTAssertFalse(val.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "Empty \(locale) for \(key)")
+            }
+        }
+    }
 }

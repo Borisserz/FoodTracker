@@ -19,9 +19,17 @@ struct FoodDetailNutritionView: View {
         self._weight = State(initialValue: food.weight > 0 ? food.weight : 100.0)
     }
 
-    private var scaled: ScaledNutritionValues {
+    static func resolvedSavedWeight(originalWeight: Double, scaledWeight: Double) -> Double {
+        originalWeight > 0 ? scaledWeight : 0
+    }
+
+    static func scaledNutrition(
+        for food: FoodItem,
+        targetWeight: Double,
+        servingMultiplier: Double
+    ) -> ScaledNutritionValues {
         let effectiveBaseWeight = food.weight > 0 ? food.weight : 100.0
-        let effectiveTargetWeight = food.weight > 0 ? weight : (100.0 * servingMultiplier)
+        let effectiveTargetWeight = food.weight > 0 ? targetWeight : (100.0 * servingMultiplier)
         return NutritionMath.scaledValues(
             baseWeight: effectiveBaseWeight,
             baseCalories: food.calories,
@@ -39,6 +47,10 @@ struct FoodDetailNutritionView: View {
             vitaminD: food.vitaminD,
             targetWeight: effectiveTargetWeight
         )
+    }
+
+    private var scaled: ScaledNutritionValues {
+        Self.scaledNutrition(for: food, targetWeight: weight, servingMultiplier: servingMultiplier)
     }
 
     private var currentCals: Int { scaled.calories }
@@ -78,7 +90,11 @@ struct FoodDetailNutritionView: View {
                                         .font(.system(size: 15.5, weight: .bold, design: .rounded))
                                         .foregroundStyle(EditorialPalette.inkSecondary)
                                     Spacer()
-                                    Text(servingMultiplier == 1.0 ? "1 serving" : "\(servingMultiplier.formatted(.number.precision(.fractionLength(0...1)))) servings")
+                                    Text(
+                                        servingMultiplier == 1.0
+                                            ? String(localized: "1 serving")
+                                            : String(localized: "\(servingMultiplier.formatted(.number.precision(.fractionLength(0...1)))) servings")
+                                    )
                                         .font(.system(size: 14, weight: .bold, design: .rounded))
                                         .monospacedDigit()
                                         .foregroundStyle(EditorialPalette.inkPrimary)
@@ -155,7 +171,7 @@ struct FoodDetailNutritionView: View {
                 HapticManager.shared.impact(style: .heavy)
                 let addedFood = FoodItem(
                     name: food.name,
-                    weight: scaled.weight,
+                    weight: Self.resolvedSavedWeight(originalWeight: food.weight, scaledWeight: scaled.weight),
                     calories: currentCals,
                     protein: currentP,
                     fats: currentF,

@@ -1051,7 +1051,7 @@ struct PremiumRecipeDetailView: View {
                                                             }) {
                                                                 HStack(spacing: 5) {
                                                                     Image(systemName: addedToShoppingList ? "checkmark.circle.fill" : "cart.badge.plus")
-                                                                    Text(addedToShoppingList ? "Added to List" : "Add to List")
+                                                                    Text(addedToShoppingList ? String(localized: "Added to List") : String(localized: "Add to List"))
                                                                 }
                                                                 .font(.caption.bold())
                                                                 .foregroundColor(addedToShoppingList ? EditorialPalette.emerald : .themePink)

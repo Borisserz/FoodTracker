@@ -191,7 +191,7 @@ struct SmartScannerView: View {
                                 .background(Color.black.opacity(0.45))
                                 .clipShape(Circle())
                         }
-                        .accessibilityLabel(isFlashlightOn ? "Turn off flash" : "Turn on flash")
+                        .accessibilityLabel(isFlashlightOn ? String(localized: "Turn off flash") : String(localized: "Turn on flash"))
                     } else {
                         Color.clear.frame(width: 44, height: 44)
                     }
@@ -464,7 +464,7 @@ struct SmartScannerView: View {
                             .foregroundStyle(EditorialPalette.emerald)
                             .symbolEffect(.pulse, isActive: !reduceMotion)
 
-                        Text(selectedMode == .menuAI ? "Reading menu...\nFinding balanced options" : "Analyzing your meal...\nEstimating calories and macros")
+                        Text(selectedMode == .menuAI ? String(localized: "Reading menu...\nFinding balanced options") : String(localized: "Analyzing your meal...\nEstimating calories and macros"))
                             .font(.headline)
                             .foregroundColor(.white)
                             .multilineTextAlignment(.center)

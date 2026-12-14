@@ -399,7 +399,7 @@ struct MealPlanItemCard: View {
             if meal.ingredients.count > 95 || meal.instructions.count > 120 {
                 HStack {
                     Spacer()
-                    Text(isExpanded ? "Show Less" : "Read More")
+                    Text(isExpanded ? String(localized: "Show Less") : String(localized: "Read More"))
                         .font(.caption2.bold())
                         .foregroundColor(EditorialPalette.forest)
                 }

@@ -19,7 +19,7 @@ struct ShoppingListView: View {
         let lines = activeItems.map { item in
             item.amount.isEmpty ? "• \(item.name)" : "• \(item.name) (\(item.amount))"
         }
-        return (["Shopping List"] + lines).joined(separator: "\n")
+        return ([String(localized: "Shopping List")] + lines).joined(separator: "\n")
     }
 
     var body: some View {
@@ -79,7 +79,7 @@ struct ShoppingListView: View {
                     if !activeItems.isEmpty {
                         Section("To Buy (\(activeItems.count))") {
                             ForEach(activeItems) { item in
-                                ShoppingRowView(item: item, onToggle: { toggleCheck(for: item) })
+                                ShoppingRowView(item: item, onToggle: { toggleCheck(for: item) }, onDelete: { deleteItem(item) })
                                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                         Button(role: .destructive) {
                                             deleteItem(item)
@@ -94,7 +94,7 @@ struct ShoppingListView: View {
                     if !completedItems.isEmpty {
                         Section {
                             ForEach(completedItems) { item in
-                                ShoppingRowView(item: item, onToggle: { toggleCheck(for: item) })
+                                ShoppingRowView(item: item, onToggle: { toggleCheck(for: item) }, onDelete: { deleteItem(item) })
                                     .opacity(0.65)
                                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                         Button(role: .destructive) {
