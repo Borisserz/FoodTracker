@@ -1,8 +1,77 @@
 import Foundation
+import Observation
 import SwiftData
 
-/// Bidirectional App Group & activity bridge with WorkoutTracker (`group.com.borisdev.WorkoutTracker`)
-/// and Apple Health workout energy aggregation.
+/// Additive daily activity payload published by Stepper to `group.com.borisdev.WorkoutTracker`
+/// under `stepper_activity_yyyy-MM-dd`. Strictly read-only in FoodTracker.
+struct StepperDailyActivityPayload: Codable, Equatable, Sendable {
+    static let currentSchemaVersion = 1
+
+    let schemaVersion: Int
+    let dateKey: String
+    let updatedAt: Date
+    let steps: Int
+    let stepGoal: Int
+    let distanceMeters: Double
+    let activeCaloriesBurned: Int
+    let stepperWorkoutCalories: Int
+    let stepperWorkoutCount: Int
+    let stepperWorkoutDistanceMeters: Double
+    let stepperWorkoutIDs: [String]
+    let streakDays: Int
+    let sourceBundleID: String
+
+    init(
+        schemaVersion: Int = Self.currentSchemaVersion,
+        dateKey: String,
+        updatedAt: Date = Date(),
+        steps: Int = 0,
+        stepGoal: Int = 10_000,
+        distanceMeters: Double = 0,
+        activeCaloriesBurned: Int = 0,
+        stepperWorkoutCalories: Int = 0,
+        stepperWorkoutCount: Int = 0,
+        stepperWorkoutDistanceMeters: Double = 0,
+        stepperWorkoutIDs: [String] = [],
+        streakDays: Int = 0,
+        sourceBundleID: String = "com.borisdev.Stepper"
+    ) {
+        self.schemaVersion = schemaVersion
+        self.dateKey = dateKey
+        self.updatedAt = updatedAt
+        self.steps = max(0, steps)
+        self.stepGoal = max(1, stepGoal)
+        self.distanceMeters = max(0, distanceMeters)
+        self.activeCaloriesBurned = max(0, activeCaloriesBurned)
+        self.stepperWorkoutCalories = max(0, stepperWorkoutCalories)
+        self.stepperWorkoutCount = max(0, stepperWorkoutCount)
+        self.stepperWorkoutDistanceMeters = max(0, stepperWorkoutDistanceMeters)
+        self.stepperWorkoutIDs = stepperWorkoutIDs
+        self.streakDays = max(0, streakDays)
+        self.sourceBundleID = sourceBundleID
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Self.currentSchemaVersion
+        dateKey = try container.decodeIfPresent(String.self, forKey: .dateKey) ?? ""
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .distantPast
+        steps = max(0, try container.decodeIfPresent(Int.self, forKey: .steps) ?? 0)
+        stepGoal = max(1, try container.decodeIfPresent(Int.self, forKey: .stepGoal) ?? 10_000)
+        distanceMeters = max(0, try container.decodeIfPresent(Double.self, forKey: .distanceMeters) ?? 0)
+        activeCaloriesBurned = max(0, try container.decodeIfPresent(Int.self, forKey: .activeCaloriesBurned) ?? 0)
+        stepperWorkoutCalories = max(0, try container.decodeIfPresent(Int.self, forKey: .stepperWorkoutCalories) ?? 0)
+        stepperWorkoutCount = max(0, try container.decodeIfPresent(Int.self, forKey: .stepperWorkoutCount) ?? 0)
+        stepperWorkoutDistanceMeters = max(0, try container.decodeIfPresent(Double.self, forKey: .stepperWorkoutDistanceMeters) ?? 0)
+        stepperWorkoutIDs = try container.decodeIfPresent([String].self, forKey: .stepperWorkoutIDs) ?? []
+        streakDays = max(0, try container.decodeIfPresent(Int.self, forKey: .streakDays) ?? 0)
+        sourceBundleID = try container.decodeIfPresent(String.self, forKey: .sourceBundleID) ?? "com.borisdev.Stepper"
+    }
+}
+
+/// Bidirectional App Group & activity bridge with WorkoutTracker (`group.com.borisdev.WorkoutTracker`),
+/// read-only Stepper activity integration, and Apple Health workout energy aggregation.
+@Observable
 @MainActor
 final class WorkoutSyncManager {
     static let shared = WorkoutSyncManager()
@@ -11,12 +80,20 @@ final class WorkoutSyncManager {
     nonisolated static let foodTrackerSuiteName = "group.com.borisdev.FoodTracker2026"
     nonisolated static let healthKitBrandName = "FoodTracker"
     nonisolated static let workoutTrackerBrandName = "AI Workout"
+    nonisolated static let stepperBrandName = "Stepper"
     nonisolated static let externalWaterSentinelID = "external:workouttracker"
+    private nonisolated static let stepperActivityPrefix = "stepper_activity_"
     private nonisolated static let lastSyncedWaterPrefix = "wt_last_synced_water_"
     private nonisolated static let waterLitersPrefix = "water_liters_"
     private nonisolated static let pendingWidgetWaterPrefix = "pending_hk_water_ml_"
     private nonisolated static let pendingWidgetWaterEntriesPrefix = "pending_hk_water_entries_"
     private nonisolated static let activityHealthKitMapKey = "hk_activity_sample_ids_v1"
+
+    /// Latest reconciled Stepper workout calories for the active synced day (deduped across App Group & HealthKit).
+    private(set) var stepperCalories: Int = 0
+    /// Latest read-only daily step count reported by Stepper for today (nil when Stepper is absent).
+    private(set) var todayStepperSteps: Int?
+    private var reconciledStepperCaloriesByDateKey: [String: Int] = [:]
 
     nonisolated static func standardWaterGlassMl(useMetric: Bool) -> Double {
         useMetric ? 250.0 : (8.0 * 29.5735)
@@ -76,6 +153,10 @@ final class WorkoutSyncManager {
         "workout_calories_\(dateString(for: date))"
     }
 
+    nonisolated static func stepperActivityKey(for date: Date) -> String {
+        "\(stepperActivityPrefix)\(dateString(for: date))"
+    }
+
     nonisolated static func waterLitersKey(for date: Date) -> String {
         "water_liters_\(dateString(for: date))"
     }
@@ -108,6 +189,58 @@ final class WorkoutSyncManager {
         guard let defaults = sharedDefaults ?? defaultSharedDefaults else { return 0 }
         let key = Self.workoutCaloriesKey(for: date)
         return max(0, defaults.integer(forKey: key))
+    }
+
+    /// Reads Stepper's additive daily activity payload (`stepper_activity_yyyy-MM-dd`). Read-only.
+    /// Gracefully returns `nil` when Stepper is not installed or no snapshot exists for `date`.
+    func fetchStepperActivity(for date: Date, sharedDefaults: UserDefaults? = nil) -> StepperDailyActivityPayload? {
+        guard let defaults = sharedDefaults ?? defaultSharedDefaults else { return nil }
+        let key = Self.stepperActivityKey(for: date)
+        guard let data = defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(StepperDailyActivityPayload.self, from: data)
+    }
+
+    /// Reads Stepper's GPS workout calories for `date` from the shared App Group (`0` if absent). Read-only.
+    func fetchStepperWorkoutCalories(for date: Date, sharedDefaults: UserDefaults? = nil) -> Int {
+        max(0, fetchStepperActivity(for: date, sharedDefaults: sharedDefaults)?.stepperWorkoutCalories ?? 0)
+    }
+
+    /// Combines App Group Stepper workout calories and HealthKit Stepper workout calories without double-counting.
+    nonisolated static func reconciledStepperCalories(
+        appGroupStepperCalories: Int,
+        healthKitStepperCalories: Int
+    ) -> Int {
+        max(0, max(appGroupStepperCalories, healthKitStepperCalories))
+    }
+
+    /// Returns reconciled Stepper workout calories for `date` (deduped across App Group & cached HealthKit breakdown).
+    func stepperCalories(for date: Date, sharedDefaults: UserDefaults? = nil) -> Int {
+        let key = Self.dateString(for: date)
+        let appGroupCalories = fetchStepperWorkoutCalories(for: date, sharedDefaults: sharedDefaults)
+        let cachedCalories = reconciledStepperCaloriesByDateKey[key] ?? 0
+        return Self.reconciledStepperCalories(
+            appGroupStepperCalories: appGroupCalories,
+            healthKitStepperCalories: cachedCalories
+        )
+    }
+
+    /// Updates observable read-only Stepper attribution state after HealthKit + App Group reconciliation.
+    func recordReconciledStepperActivity(
+        for date: Date,
+        appGroupPayload: StepperDailyActivityPayload?,
+        healthKitStepperCalories: Int,
+        referenceDate: Date = Date()
+    ) {
+        let key = Self.dateString(for: date)
+        let reconciled = Self.reconciledStepperCalories(
+            appGroupStepperCalories: appGroupPayload?.stepperWorkoutCalories ?? 0,
+            healthKitStepperCalories: healthKitStepperCalories
+        )
+        reconciledStepperCaloriesByDateKey[key] = reconciled
+        stepperCalories = reconciled
+        if Calendar.current.isDate(date, inSameDayAs: referenceDate) {
+            todayStepperSteps = appGroupPayload?.steps
+        }
     }
 
     @discardableResult
@@ -619,19 +752,25 @@ final class WorkoutSyncManager {
         return (mutated, deletedSamples)
     }
 
-    /// Reconciles local activities, WorkoutTracker App Group workouts, and HealthKit active energy
-    /// without double-counting WorkoutTracker's own HealthKit entries or dropping Apple Watch workouts.
+    /// Reconciles local activities, WorkoutTracker App Group workouts, Stepper App Group/HealthKit workouts,
+    /// and HealthKit active energy without double-counting sibling HealthKit entries or dropping Apple Watch workouts.
     nonisolated static func computeDailyBurn(
         localActivityCalories: Int,
         workoutTrackerCalories: Int,
         healthKitWorkoutCalories: Int,
+        stepperWorkoutCalories: Int = 0,
+        healthKitStepperWorkoutCalories: Int = 0,
         otherExternalWorkoutCalories: Int = 0,
         healthKitTotalActiveCalories: Int,
         stepsCount: Int,
         isHealthKitEnabled: Bool
     ) -> (workoutCalories: Int, activeCaloriesBurned: Int, stepsCount: Int) {
         let wtAndSharedWorkouts = max(0, max(workoutTrackerCalories, healthKitWorkoutCalories))
-        let externalWorkouts = wtAndSharedWorkouts + max(0, otherExternalWorkoutCalories)
+        let stepperWorkouts = reconciledStepperCalories(
+            appGroupStepperCalories: stepperWorkoutCalories,
+            healthKitStepperCalories: healthKitStepperWorkoutCalories
+        )
+        let externalWorkouts = wtAndSharedWorkouts + stepperWorkouts + max(0, otherExternalWorkoutCalories)
         let totalWorkouts = max(0, localActivityCalories) + externalWorkouts
 
         if isHealthKitEnabled {

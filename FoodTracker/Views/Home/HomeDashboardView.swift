@@ -559,6 +559,8 @@ struct HomeDashboardContentView: View {
 
             let existingSummary = DailySummary.fetchExisting(for: targetDate, in: context)
             let wtAppGroupCals = WorkoutSyncManager.shared.fetchWorkoutCalories(for: targetDate)
+            let stepperAppGroupPayload = WorkoutSyncManager.shared.fetchStepperActivity(for: targetDate)
+            let stepperAppGroupCals = stepperAppGroupPayload?.stepperWorkoutCalories ?? 0
             let sharedWater = WorkoutSyncManager.shared.fetchWaterLiters(for: targetDate)
             let localCals = existingSummary?.localActivityCalories ?? 0
 
@@ -622,10 +624,18 @@ struct HomeDashboardContentView: View {
                 }
             }
 
+            WorkoutSyncManager.shared.recordReconciledStepperActivity(
+                for: targetDate,
+                appGroupPayload: stepperAppGroupPayload,
+                healthKitStepperCalories: hkWorkoutBreakdown.stepperCalories
+            )
+
             let reconciled = WorkoutSyncManager.computeDailyBurn(
                 localActivityCalories: localCals,
                 workoutTrackerCalories: wtAppGroupCals,
                 healthKitWorkoutCalories: hkWorkoutBreakdown.workoutTrackerCalories,
+                stepperWorkoutCalories: stepperAppGroupCals,
+                healthKitStepperWorkoutCalories: hkWorkoutBreakdown.stepperCalories,
                 otherExternalWorkoutCalories: hkWorkoutBreakdown.otherExternalCalories,
                 healthKitTotalActiveCalories: hkTotalActiveCals,
                 stepsCount: fetchedSteps,
@@ -2797,6 +2807,7 @@ struct ActivitySourceRow: View {
     let title: String
     let subtitle: String
     let calories: Int
+    var verticalPadding: CGFloat = 16
 
     var body: some View {
         HStack(spacing: 16) {
@@ -2825,7 +2836,8 @@ struct ActivitySourceRow: View {
                 .font(.system(size: 18, weight: .heavy, design: .rounded))
                 .foregroundColor(calories > 0 ? .primary : .gray.opacity(0.5))
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, verticalPadding)
         .contentShape(Rectangle())
     }
 }

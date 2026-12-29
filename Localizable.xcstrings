@@ -78922,6 +78922,150 @@
           }
         }
       }
+    },
+    "Stepper": {
+      "comment": "Stepper sister app brand name",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stepper"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stepper"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stepper"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stepper"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stepper"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stepper"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stepper"
+          }
+        }
+      }
+    },
+    "Walks & Runs": {
+      "comment": "Stepper activity source subtitle",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spaziergänge & Läufe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walks & Runs"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caminatas y carreras"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marches et courses"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camminate e corse"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caminhadas e corridas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прогулки и пробежки"
+          }
+        }
+      }
+    },
+    "Stepper walks & runs synced. Enable Apple Health in Profile for steps & watch data.": {
+      "comment": "Sync banner message when Stepper data is present without HealthKit",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stepper-Walks & Läufe synchronisiert. Aktiviere Apple Health im Profil für Schritte & Watch-Daten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stepper walks & runs synced. Enable Apple Health in Profile for steps & watch data."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caminatas y carreras de Stepper sincronizadas. Activa Salud de Apple en Perfil para pasos y Apple Watch."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marches et courses Stepper synchronisées. Activez Apple Santé dans Profil pour les pas et la montre."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camminate e corse di Stepper sincronizzate. Attiva Salute Apple nel Profilo per passi e dati Watch."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caminhadas e corridas do Stepper sincronizadas. Ative Saúde da Apple no Perfil para passos e dados do Watch."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прогулки и пробежки Stepper синхронизированы. Включите Apple Health в профиле для шагов и данных часов."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

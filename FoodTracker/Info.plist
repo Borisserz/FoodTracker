@@ -36,6 +36,7 @@
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>workouttracker</string>
+		<string>stepper</string>
 	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>

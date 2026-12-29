@@ -347,8 +347,16 @@ struct BurnedDetailsCard: View {
         WorkoutSyncManager.shared.fetchWorkoutCalories(for: summary.date)
     }
 
+    private var stepperCalories: Int {
+        WorkoutSyncManager.shared.stepperCalories(for: summary.date)
+    }
+
     var appWorkoutCalories: Int {
         summary.workoutCalories
+    }
+
+    private var nonStepperWorkoutCalories: Int {
+        max(0, appWorkoutCalories - stepperCalories)
     }
 
     var stepCalories: Int {
@@ -357,14 +365,14 @@ struct BurnedDetailsCard: View {
 
     var appleFitnessCalories: Int {
         guard isHealthKitEnabled else { return 0 }
-        let remainder = summary.activeCaloriesBurned - appWorkoutCalories - stepCalories
+        let remainder = summary.activeCaloriesBurned - max(appWorkoutCalories, stepperCalories) - stepCalories
         return max(0, remainder)
     }
 
     private var workoutSourceSubtitle: String {
         let hasWT = workoutTrackerAppGroupCalories > 0
         let hasCustom = summary.localActivityCalories > 0
-        let hasAppleWatch = appWorkoutCalories > (workoutTrackerAppGroupCalories + summary.localActivityCalories)
+        let hasAppleWatch = nonStepperWorkoutCalories > (workoutTrackerAppGroupCalories + summary.localActivityCalories)
         var parts: [String] = []
         if hasWT { parts.append(String(localized: "Workout Tracker")) }
         if hasCustom { parts.append(String(localized: "Custom Workouts")) }
@@ -376,7 +384,7 @@ struct BurnedDetailsCard: View {
     }
 
     private var syncStatusTitle: LocalizedStringKey {
-        if isHealthKitEnabled || workoutTrackerAppGroupCalories > 0 {
+        if isHealthKitEnabled || workoutTrackerAppGroupCalories > 0 || stepperCalories > 0 {
             return "Every Movement Counts!"
         }
         return "Connect Activity Sync"
@@ -387,12 +395,15 @@ struct BurnedDetailsCard: View {
             return "All your steps, Workout Tracker sessions, and Apple Health workouts are synced here."
         } else if workoutTrackerAppGroupCalories > 0 {
             return "Workout Tracker sessions synced. Enable Apple Health in Profile for steps & watch data."
+        } else if stepperCalories > 0 {
+            return "Stepper walks & runs synced. Enable Apple Health in Profile for steps & watch data."
         }
         return "Enable Apple Health in Profile or track workouts in Workout Tracker to sync daily burn."
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let rowVerticalPadding: CGFloat = stepperCalories > 0 ? 10 : 16
+        VStack(alignment: .leading, spacing: stepperCalories > 0 ? 12 : 16) {
             HStack {
                 Text("Activity Sources")
                     .font(.headline)
@@ -409,8 +420,22 @@ struct BurnedDetailsCard: View {
                     iconColor: .themeOrange,
                     title: "Workouts",
                     subtitle: workoutSourceSubtitle,
-                    calories: appWorkoutCalories
+                    calories: nonStepperWorkoutCalories,
+                    verticalPadding: rowVerticalPadding
                 )
+
+                if stepperCalories > 0 {
+                    Divider().padding(.leading, 80)
+
+                    ActivitySourceRow(
+                        icon: "figure.walk",
+                        iconColor: EditorialPalette.oceanSlate,
+                        title: "Stepper",
+                        subtitle: "Walks & Runs",
+                        calories: stepperCalories,
+                        verticalPadding: rowVerticalPadding
+                    )
+                }
 
                 Divider().padding(.leading, 80)
 
@@ -419,7 +444,8 @@ struct BurnedDetailsCard: View {
                     iconColor: .themePink,
                     title: "Apple Fitness",
                     subtitle: "System & Other Apps",
-                    calories: appleFitnessCalories
+                    calories: appleFitnessCalories,
+                    verticalPadding: rowVerticalPadding
                 )
 
                 Divider().padding(.leading, 80)
@@ -429,7 +455,8 @@ struct BurnedDetailsCard: View {
                     iconColor: .green,
                     title: "Daily Activity",
                     subtitle: "\(summary.stepsCount) steps",
-                    calories: stepCalories
+                    calories: stepCalories,
+                    verticalPadding: rowVerticalPadding
                 )
             }
             .background(Color.white)

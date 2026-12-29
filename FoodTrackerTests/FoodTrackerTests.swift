@@ -233,6 +233,83 @@ final class HealthKitManagerTests: XCTestCase {
             "When an exact HealthKit UUID is known but no longer present, must NOT fallback-delete a different sample of the same value"
         )
     }
+
+    func testFetchExternalWorkoutBreakdownSeparatesStepperWorkoutTrackerAndOther() async throws {
+        let mockStore = MockHealthKitStore()
+        let start = Date().addingTimeInterval(-1800)
+        let end = Date()
+
+        let wtWorkout = HKWorkout(
+            activityType: .traditionalStrengthTraining,
+            start: start,
+            end: end,
+            duration: 1800,
+            totalEnergyBurned: HKQuantity(unit: .kilocalorie(), doubleValue: 320),
+            totalDistance: nil,
+            metadata: [HKMetadataKeyWorkoutBrandName: WorkoutSyncManager.workoutTrackerBrandName]
+        )
+        let stepperWorkoutWithSyncID = HKWorkout(
+            activityType: .walking,
+            start: start,
+            end: end,
+            duration: 1800,
+            totalEnergyBurned: HKQuantity(unit: .kilocalorie(), doubleValue: 185),
+            totalDistance: nil,
+            metadata: [
+                HKMetadataKeyWorkoutBrandName: WorkoutSyncManager.stepperBrandName,
+                HKMetadataKeySyncIdentifier: "com.borisdev.Stepper.workout.session-42",
+                HKMetadataKeySyncVersion: 1
+            ]
+        )
+        let stepperWorkoutFallbackUUID = HKWorkout(
+            activityType: .running,
+            start: start,
+            end: end,
+            duration: 900,
+            totalEnergyBurned: HKQuantity(unit: .kilocalorie(), doubleValue: 95),
+            totalDistance: nil,
+            metadata: [HKMetadataKeyWorkoutBrandName: WorkoutSyncManager.stepperBrandName]
+        )
+        let watchWorkout = HKWorkout(
+            activityType: .cycling,
+            start: start,
+            end: end,
+            duration: 1800,
+            totalEnergyBurned: HKQuantity(unit: .kilocalorie(), doubleValue: 240),
+            totalDistance: nil,
+            metadata: [HKMetadataKeyWorkoutBrandName: "Apple Watch"]
+        )
+        let ownFoodTrackerWorkout = HKWorkout(
+            activityType: .yoga,
+            start: start,
+            end: end,
+            duration: 1200,
+            totalEnergyBurned: HKQuantity(unit: .kilocalorie(), doubleValue: 110),
+            totalDistance: nil,
+            metadata: [HKMetadataKeyWorkoutBrandName: WorkoutSyncManager.healthKitBrandName]
+        )
+
+        mockStore.workouts = [
+            wtWorkout,
+            stepperWorkoutWithSyncID,
+            stepperWorkoutFallbackUUID,
+            watchWorkout,
+            ownFoodTrackerWorkout
+        ]
+        let manager = HealthKitManager(store: mockStore, isAvailable: { true })
+
+        let breakdown = try await manager.fetchExternalWorkoutBreakdown(for: end)
+        XCTAssertEqual(breakdown.workoutTrackerCalories, 320)
+        XCTAssertEqual(breakdown.stepperCalories, 280)
+        XCTAssertEqual(
+            breakdown.stepperWorkoutIDs,
+            Set(["session-42", stepperWorkoutFallbackUUID.uuid.uuidString])
+        )
+        XCTAssertEqual(breakdown.otherExternalCalories, 240)
+
+        let totalExternal = try await manager.fetchExternalWorkoutCalories(for: end)
+        XCTAssertEqual(totalExternal, 840)
+    }
 }
 
 private final class MockHealthKitStore: HealthKitStoreExecuting, @unchecked Sendable {
@@ -240,6 +317,7 @@ private final class MockHealthKitStore: HealthKitStoreExecuting, @unchecked Send
     var savedObjects: [HKObject] = []
     var recordedWorkouts: [(activityType: HKWorkoutActivityType, start: Date, end: Date, calories: Int)] = []
     var quantitySamples: [HKQuantitySample] = []
+    var workouts: [HKWorkout] = []
     var deletedObjectUUIDs: [UUID] = []
 
     func authorizationStatus(for type: HKObjectType) -> HKAuthorizationStatus {
@@ -281,7 +359,7 @@ private final class MockHealthKitStore: HealthKitStoreExecuting, @unchecked Send
     }
 
     func fetchWorkouts(start: Date, end: Date) async throws -> [HKWorkout] {
-        []
+        workouts
     }
 
     func fetchLatestQuantitySample(for identifier: HKQuantityTypeIdentifier, since start: Date) async throws -> HKQuantitySample? {

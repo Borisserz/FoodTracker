@@ -447,8 +447,24 @@ final class HealthKitManager {
 
     struct ExternalWorkoutCaloriesBreakdown: Equatable {
         let workoutTrackerCalories: Int
+        let stepperCalories: Int
+        let stepperWorkoutIDs: Set<String>
         let otherExternalCalories: Int
+
+        init(
+            workoutTrackerCalories: Int,
+            stepperCalories: Int = 0,
+            stepperWorkoutIDs: Set<String> = [],
+            otherExternalCalories: Int
+        ) {
+            self.workoutTrackerCalories = workoutTrackerCalories
+            self.stepperCalories = stepperCalories
+            self.stepperWorkoutIDs = stepperWorkoutIDs
+            self.otherExternalCalories = otherExternalCalories
+        }
     }
+
+    nonisolated static let stepperSyncIdentifierPrefix = "com.borisdev.Stepper.workout."
 
     nonisolated static func isWorkoutTrackerWorkout(sourceBundleIdentifier: String?, brandName: String?) -> Bool {
         if brandName == WorkoutSyncManager.workoutTrackerBrandName {
@@ -459,8 +475,30 @@ final class HealthKitManager {
             || bundleID.hasPrefix("com.borisdev.WorkoutTracker.")
     }
 
-    /// Sums active calories from external HKWorkouts, separating WorkoutTracker entries
-    /// from other external sources (e.g., Apple Watch) so neither is dropped nor double-counted.
+    nonisolated static func isStepperWorkout(sourceBundleIdentifier: String?, brandName: String?) -> Bool {
+        if brandName == WorkoutSyncManager.stepperBrandName {
+            return true
+        }
+        guard let bundleID = sourceBundleIdentifier, !bundleID.isEmpty else { return false }
+        return bundleID == "com.borisdev.Stepper"
+            || bundleID.hasPrefix("com.borisdev.Stepper.")
+    }
+
+    nonisolated static func extractedStepperWorkoutID(
+        syncIdentifier: String?,
+        workoutUUID: UUID
+    ) -> String {
+        if let syncIdentifier, syncIdentifier.hasPrefix(stepperSyncIdentifierPrefix) {
+            let suffix = String(syncIdentifier.dropFirst(stepperSyncIdentifierPrefix.count))
+            if !suffix.isEmpty {
+                return suffix
+            }
+        }
+        return workoutUUID.uuidString
+    }
+
+    /// Sums active calories from external HKWorkouts, separating WorkoutTracker and Stepper entries
+    /// from other external sources (e.g., Apple Watch) so none are dropped nor double-counted.
     func fetchExternalWorkoutBreakdown(for date: Date) async throws -> ExternalWorkoutCaloriesBreakdown {
         guard isHealthDataAvailableProvider() else {
             return ExternalWorkoutCaloriesBreakdown(workoutTrackerCalories: 0, otherExternalCalories: 0)
@@ -475,11 +513,14 @@ final class HealthKitManager {
         let workouts = try await store.fetchWorkouts(start: startOfDay, end: endOfDay)
         let ownBundleId = Bundle.main.bundleIdentifier
         var wtTotal = 0.0
+        var stepperTotal = 0.0
+        var stepperWorkoutIDs: Set<String> = []
         var otherTotal = 0.0
 
         for workout in workouts {
             let brandName = workout.metadata?[HKMetadataKeyWorkoutBrandName] as? String
-            let isOwnBundle = ownBundleId != nil && workout.sourceRevision.source.bundleIdentifier == ownBundleId
+            let sourceBundleID = workout.value(forKeyPath: "sourceRevision.source.bundleIdentifier") as? String
+            let isOwnBundle = ownBundleId != nil && sourceBundleID == ownBundleId
             let isOwnBrand = brandName == WorkoutSyncManager.healthKitBrandName
             guard !isOwnBundle && !isOwnBrand else { continue }
 
@@ -493,10 +534,22 @@ final class HealthKitManager {
             }
 
             if Self.isWorkoutTrackerWorkout(
-                sourceBundleIdentifier: workout.sourceRevision.source.bundleIdentifier,
+                sourceBundleIdentifier: sourceBundleID,
                 brandName: brandName
             ) {
                 wtTotal += kcal
+            } else if Self.isStepperWorkout(
+                sourceBundleIdentifier: sourceBundleID,
+                brandName: brandName
+            ) {
+                stepperTotal += kcal
+                let syncIdentifier = workout.metadata?[HKMetadataKeySyncIdentifier] as? String
+                stepperWorkoutIDs.insert(
+                    Self.extractedStepperWorkoutID(
+                        syncIdentifier: syncIdentifier,
+                        workoutUUID: workout.uuid
+                    )
+                )
             } else {
                 otherTotal += kcal
             }
@@ -504,15 +557,17 @@ final class HealthKitManager {
 
         return ExternalWorkoutCaloriesBreakdown(
             workoutTrackerCalories: Int(wtTotal.rounded()),
+            stepperCalories: Int(stepperTotal.rounded()),
+            stepperWorkoutIDs: stepperWorkoutIDs,
             otherExternalCalories: Int(otherTotal.rounded())
         )
     }
 
-    /// Sums active calories from external HKWorkouts (Apple Watch, WorkoutTracker, etc.),
+    /// Sums active calories from external HKWorkouts (Apple Watch, WorkoutTracker, Stepper, etc.),
     /// excluding workouts saved by FoodTracker itself to prevent double-counting.
     func fetchExternalWorkoutCalories(for date: Date) async throws -> Int {
         let breakdown = try await fetchExternalWorkoutBreakdown(for: date)
-        return breakdown.workoutTrackerCalories + breakdown.otherExternalCalories
+        return breakdown.workoutTrackerCalories + breakdown.stepperCalories + breakdown.otherExternalCalories
     }
 
     // Modern descriptor version

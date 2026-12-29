@@ -1898,6 +1898,178 @@ final class DataModelsTests: XCTestCase {
         )
     }
 
+    func testHealthKitRecognizesStepperWorkoutByBundleOrBrandAndExtractsSyncID() {
+        XCTAssertTrue(
+            HealthKitManager.isStepperWorkout(
+                sourceBundleIdentifier: "com.borisdev.Stepper",
+                brandName: nil
+            )
+        )
+        XCTAssertTrue(
+            HealthKitManager.isStepperWorkout(
+                sourceBundleIdentifier: "com.borisdev.Stepper.watchapp",
+                brandName: nil
+            )
+        )
+        XCTAssertTrue(
+            HealthKitManager.isStepperWorkout(
+                sourceBundleIdentifier: "com.apple.Health",
+                brandName: WorkoutSyncManager.stepperBrandName
+            )
+        )
+        XCTAssertFalse(
+            HealthKitManager.isStepperWorkout(
+                sourceBundleIdentifier: "com.borisdev.WorkoutTracker",
+                brandName: WorkoutSyncManager.workoutTrackerBrandName
+            )
+        )
+        XCTAssertFalse(
+            HealthKitManager.isStepperWorkout(
+                sourceBundleIdentifier: "com.apple.Health",
+                brandName: nil
+            )
+        )
+
+        let fallbackUUID = UUID()
+        XCTAssertEqual(
+            HealthKitManager.extractedStepperWorkoutID(
+                syncIdentifier: "com.borisdev.Stepper.workout.walk-99",
+                workoutUUID: fallbackUUID
+            ),
+            "walk-99"
+        )
+        XCTAssertEqual(
+            HealthKitManager.extractedStepperWorkoutID(
+                syncIdentifier: "com.borisdev.Stepper.workout.",
+                workoutUUID: fallbackUUID
+            ),
+            fallbackUUID.uuidString
+        )
+        XCTAssertEqual(
+            HealthKitManager.extractedStepperWorkoutID(
+                syncIdentifier: nil,
+                workoutUUID: fallbackUUID
+            ),
+            fallbackUUID.uuidString
+        )
+    }
+
+    func testWorkoutSyncDecodesStepperActivityPayloadAndHandlesMissingKeyGracefully() throws {
+        let suite = "test.stepper.activity.\(UUID().uuidString)"
+        let sharedDefaults = UserDefaults(suiteName: suite)!
+        defer { sharedDefaults.removePersistentDomain(forName: suite) }
+
+        let today = Date()
+
+        // (b) Missing key gracefully returns nil and 0 calories.
+        XCTAssertNil(WorkoutSyncManager.shared.fetchStepperActivity(for: today, sharedDefaults: sharedDefaults))
+        XCTAssertEqual(WorkoutSyncManager.shared.fetchStepperWorkoutCalories(for: today, sharedDefaults: sharedDefaults), 0)
+
+        // Malformed data also gracefully returns nil.
+        let key = WorkoutSyncManager.stepperActivityKey(for: today)
+        sharedDefaults.set(Data("not-json".utf8), forKey: key)
+        XCTAssertNil(WorkoutSyncManager.shared.fetchStepperActivity(for: today, sharedDefaults: sharedDefaults))
+
+        // (a) Valid StepperDailyActivityPayload decodes cleanly.
+        let payload = StepperDailyActivityPayload(
+            dateKey: WorkoutSyncManager.dateString(for: today),
+            updatedAt: today,
+            steps: 9_420,
+            stepGoal: 10_000,
+            distanceMeters: 7_150.5,
+            activeCaloriesBurned: 410,
+            stepperWorkoutCalories: 265,
+            stepperWorkoutCount: 2,
+            stepperWorkoutDistanceMeters: 4_800.0,
+            stepperWorkoutIDs: ["w-1", "w-2"],
+            streakDays: 12
+        )
+        let encoded = try JSONEncoder().encode(payload)
+        sharedDefaults.set(encoded, forKey: key)
+
+        let decoded = WorkoutSyncManager.shared.fetchStepperActivity(for: today, sharedDefaults: sharedDefaults)
+        XCTAssertEqual(decoded?.steps, 9_420)
+        XCTAssertEqual(decoded?.stepGoal, 10_000)
+        XCTAssertEqual(decoded?.stepperWorkoutCalories, 265)
+        XCTAssertEqual(decoded?.stepperWorkoutCount, 2)
+        XCTAssertEqual(decoded?.stepperWorkoutIDs, ["w-1", "w-2"])
+        XCTAssertEqual(WorkoutSyncManager.shared.fetchStepperWorkoutCalories(for: today, sharedDefaults: sharedDefaults), 265)
+
+        WorkoutSyncManager.shared.recordReconciledStepperActivity(
+            for: today,
+            appGroupPayload: decoded,
+            healthKitStepperCalories: 250,
+            referenceDate: today
+        )
+        XCTAssertEqual(WorkoutSyncManager.shared.stepperCalories, 265)
+        XCTAssertEqual(WorkoutSyncManager.shared.todayStepperSteps, 9_420)
+        XCTAssertEqual(WorkoutSyncManager.shared.stepperCalories(for: today, sharedDefaults: sharedDefaults), 265)
+    }
+
+    func testComputeDailyBurnZeroDoubleCountingForStepperAndCombinedEcosystem() {
+        // (c) Zero double-counting when both HealthKit and App Group report Stepper workout calories.
+        let stepperOnlySame = WorkoutSyncManager.computeDailyBurn(
+            localActivityCalories: 0,
+            workoutTrackerCalories: 0,
+            healthKitWorkoutCalories: 0,
+            stepperWorkoutCalories: 280,
+            healthKitStepperWorkoutCalories: 280,
+            otherExternalWorkoutCalories: 0,
+            healthKitTotalActiveCalories: 450,
+            stepsCount: 7_500,
+            isHealthKitEnabled: true
+        )
+        XCTAssertEqual(stepperOnlySame.workoutCalories, 280, "Must use max(appGroup, HK) and never 280 + 280 = 560")
+        XCTAssertEqual(stepperOnlySame.activeCaloriesBurned, 450)
+
+        let stepperHKHigher = WorkoutSyncManager.computeDailyBurn(
+            localActivityCalories: 0,
+            workoutTrackerCalories: 0,
+            healthKitWorkoutCalories: 0,
+            stepperWorkoutCalories: 240,
+            healthKitStepperWorkoutCalories: 290,
+            otherExternalWorkoutCalories: 0,
+            healthKitTotalActiveCalories: 250,
+            stepsCount: 6_000,
+            isHealthKitEnabled: true
+        )
+        XCTAssertEqual(stepperHKHigher.workoutCalories, 290)
+        XCTAssertEqual(stepperHKHigher.activeCaloriesBurned, 290)
+
+        // (d) WorkoutTracker + Stepper + Apple Watch + local combined burn math.
+        let combined = WorkoutSyncManager.computeDailyBurn(
+            localActivityCalories: 100,
+            workoutTrackerCalories: 400,
+            healthKitWorkoutCalories: 360,
+            stepperWorkoutCalories: 250,
+            healthKitStepperWorkoutCalories: 265,
+            otherExternalWorkoutCalories: 300,
+            healthKitTotalActiveCalories: 1_200,
+            stepsCount: 11_200,
+            isHealthKitEnabled: true
+        )
+        // local(100) + max(400,360)=400 + max(250,265)=265 + other(300) = 1065
+        XCTAssertEqual(combined.workoutCalories, 1_065)
+        XCTAssertEqual(combined.activeCaloriesBurned, 1_200)
+        XCTAssertEqual(combined.stepsCount, 11_200)
+
+        // When HealthKit is disabled, Stepper App Group workout calories still flow through without steps.
+        let combinedNoHK = WorkoutSyncManager.computeDailyBurn(
+            localActivityCalories: 100,
+            workoutTrackerCalories: 400,
+            healthKitWorkoutCalories: 0,
+            stepperWorkoutCalories: 250,
+            healthKitStepperWorkoutCalories: 0,
+            otherExternalWorkoutCalories: 0,
+            healthKitTotalActiveCalories: 900,
+            stepsCount: 11_200,
+            isHealthKitEnabled: false
+        )
+        XCTAssertEqual(combinedNoHK.workoutCalories, 750)
+        XCTAssertEqual(combinedNoHK.activeCaloriesBurned, 750)
+        XCTAssertEqual(combinedNoHK.stepsCount, 0)
+    }
+
     func testLogWaterAndReconcilePreservesExternalWorkoutTrackerWater() throws {
         let config = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         let container = try ModelContainer(for: User.self, DailySummary.self, Meal.self, FoodItem.self, Beverage.self, ActivityLog.self, configurations: config)
