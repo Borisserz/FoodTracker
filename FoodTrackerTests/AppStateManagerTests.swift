@@ -61,7 +61,14 @@ final class AppStateManagerTests: XCTestCase {
 
         XCTAssertEqual(CrossAppLinkResolver.workoutTrackerAppURL.absoluteString, "workouttracker://tab?index=0")
         XCTAssertEqual(CrossAppLinkResolver.workoutTrackerStoreURL.absoluteString, "https://apps.apple.com/app/id6774895106")
+        XCTAssertEqual(CrossAppLinkResolver.stepperAppURL.absoluteString, "stepper://today")
 
         XCTAssertFalse(state.handleWidgetURL(URL(string: "https://example.com/other")!))
+    }
+
+    func testStepperCrossAppLinkResolverURL() {
+        XCTAssertEqual(CrossAppLinkResolver.stepperAppURL.scheme, "stepper")
+        XCTAssertEqual(CrossAppLinkResolver.stepperAppURL.host, "today")
+        XCTAssertEqual(CrossAppLinkResolver.stepperAppURL.absoluteString, "stepper://today")
     }
 }

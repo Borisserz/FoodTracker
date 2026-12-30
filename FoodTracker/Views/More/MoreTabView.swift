@@ -175,9 +175,14 @@ struct MoreTabView: View {
                         // 9. Connected Ecosystem & Profile Access
                         connectedEcosystemSection
 
-                        // 10. Cross-Promo Companion Banner
-                        crossPromoBanner
-                            .padding(.horizontal)
+                        // 10. Cross-Promo Companion Banners
+                        VStack(spacing: 12) {
+                            crossPromoBanner
+                            if CrossAppLinkResolver.isStepperInstalled {
+                                stepperQuickLaunchBanner
+                            }
+                        }
+                        .padding(.horizontal)
 
                         // 11. Compliance Disclaimers, Report AI & App Info Footer
                         NutritionMethodologyDisclaimerView(
@@ -1059,6 +1064,59 @@ struct MoreTabView: View {
                         .foregroundStyle(.primary)
 
                     Text("Track sets, workouts & active burn")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 0)
+
+                HStack(spacing: 4) {
+                    Text("Open")
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 10, weight: .bold))
+                }
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(Color.primary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color(UIColor.tertiarySystemGroupedBackground))
+                .clipShape(Capsule())
+            }
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Color(UIColor.secondarySystemGroupedBackground))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+            )
+        }
+        .buttonStyle(HUDSpringScaleButtonStyle(reduceMotion: reduceMotion))
+    }
+
+    private var stepperQuickLaunchBanner: some View {
+        Button(action: {
+            TrackingManager.shared.track(.crossPromoTapped(app: "stepper"))
+            CrossAppLinkResolver.openStepper()
+        }) {
+            HStack(spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color.primary.opacity(0.08))
+                        .frame(width: 50, height: 50)
+
+                    Image(systemName: "figure.walk")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Color.primary)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Stepper")
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+
+                    Text("Track steps, GPS routes & active burn")
                         .font(.system(size: 12, weight: .medium, design: .rounded))
                         .foregroundStyle(.secondary)
                 }

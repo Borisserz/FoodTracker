@@ -4,6 +4,12 @@ import Observation
 enum CrossAppLinkResolver {
     static let workoutTrackerAppURL = URL(string: "workouttracker://tab?index=0")!
     static let workoutTrackerStoreURL = URL(string: "https://apps.apple.com/app/id6774895106")!
+    static let stepperAppURL = URL(string: "stepper://today")!
+
+    @MainActor
+    static var isStepperInstalled: Bool {
+        UIApplication.shared.canOpenURL(stepperAppURL)
+    }
 
     @MainActor
     static func openWorkoutTracker() {
@@ -12,6 +18,12 @@ enum CrossAppLinkResolver {
         } else {
             UIApplication.shared.open(workoutTrackerStoreURL)
         }
+    }
+
+    @MainActor
+    static func openStepper() {
+        guard isStepperInstalled else { return }
+        UIApplication.shared.open(stepperAppURL)
     }
 }
 

@@ -67704,6 +67704,54 @@
         }
       }
     },
+    "Track steps, GPS routes & active burn": {
+      "comment": "Subtitle for Stepper companion quick-launch banner",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Track steps, GPS routes & active burn"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шаги, GPS-маршруты и активный расход"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schritte, GPS-Routen & aktiven Verbrauch verfolgen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra pasos, rutas GPS y gasto activo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suivez pas, parcours GPS et dépenses actives"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monitora passi, percorsi GPS e consumo attivo"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acompanhe passos, rotas GPS e gasto ativo"
+          }
+        }
+      }
+    },
     "TOTAL LOGGED": {
       "localizations": {
         "en": {
