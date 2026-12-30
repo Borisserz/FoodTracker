@@ -348,7 +348,7 @@ struct BurnedDetailsCard: View {
     }
 
     private var stepperCalories: Int {
-        WorkoutSyncManager.shared.stepperCalories(for: summary.date)
+        WorkoutSyncManager.shared.stepperCalories(for: summary.date, isHealthKitEnabled: isHealthKitEnabled)
     }
 
     var appWorkoutCalories: Int {
@@ -393,6 +393,8 @@ struct BurnedDetailsCard: View {
     private var syncStatusMessage: LocalizedStringKey {
         if isHealthKitEnabled {
             return "All your steps, Workout Tracker sessions, and Apple Health workouts are synced here."
+        } else if workoutTrackerAppGroupCalories > 0 && stepperCalories > 0 {
+            return "Workout Tracker & Stepper sessions synced. Enable Apple Health in Profile for steps & watch data."
         } else if workoutTrackerAppGroupCalories > 0 {
             return "Workout Tracker sessions synced. Enable Apple Health in Profile for steps & watch data."
         } else if stepperCalories > 0 {

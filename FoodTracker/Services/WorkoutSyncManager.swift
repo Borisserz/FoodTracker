@@ -18,8 +18,18 @@ struct StepperDailyActivityPayload: Codable, Equatable, Sendable {
     let stepperWorkoutCount: Int
     let stepperWorkoutDistanceMeters: Double
     let stepperWorkoutIDs: [String]
+    let stepperSessionIDs: [String]
+    let stepperHealthKitWorkoutUUIDs: [String]
     let streakDays: Int
     let sourceBundleID: String
+
+    /// Normalized union of all workout identifiers published by Stepper
+    /// (legacy `stepperWorkoutIDs`, canonical `stepperSessionIDs`, and `stepperHealthKitWorkoutUUIDs`).
+    var knownWorkoutIdentifiers: Set<String> {
+        WorkoutSyncManager.normalizedWorkoutIDSet(
+            stepperWorkoutIDs + stepperSessionIDs + stepperHealthKitWorkoutUUIDs
+        )
+    }
 
     init(
         schemaVersion: Int = Self.currentSchemaVersion,
@@ -33,6 +43,8 @@ struct StepperDailyActivityPayload: Codable, Equatable, Sendable {
         stepperWorkoutCount: Int = 0,
         stepperWorkoutDistanceMeters: Double = 0,
         stepperWorkoutIDs: [String] = [],
+        stepperSessionIDs: [String] = [],
+        stepperHealthKitWorkoutUUIDs: [String] = [],
         streakDays: Int = 0,
         sourceBundleID: String = "com.borisdev.Stepper"
     ) {
@@ -47,6 +59,8 @@ struct StepperDailyActivityPayload: Codable, Equatable, Sendable {
         self.stepperWorkoutCount = max(0, stepperWorkoutCount)
         self.stepperWorkoutDistanceMeters = max(0, stepperWorkoutDistanceMeters)
         self.stepperWorkoutIDs = stepperWorkoutIDs
+        self.stepperSessionIDs = stepperSessionIDs
+        self.stepperHealthKitWorkoutUUIDs = stepperHealthKitWorkoutUUIDs
         self.streakDays = max(0, streakDays)
         self.sourceBundleID = sourceBundleID
     }
@@ -64,6 +78,8 @@ struct StepperDailyActivityPayload: Codable, Equatable, Sendable {
         stepperWorkoutCount = max(0, try container.decodeIfPresent(Int.self, forKey: .stepperWorkoutCount) ?? 0)
         stepperWorkoutDistanceMeters = max(0, try container.decodeIfPresent(Double.self, forKey: .stepperWorkoutDistanceMeters) ?? 0)
         stepperWorkoutIDs = try container.decodeIfPresent([String].self, forKey: .stepperWorkoutIDs) ?? []
+        stepperSessionIDs = try container.decodeIfPresent([String].self, forKey: .stepperSessionIDs) ?? []
+        stepperHealthKitWorkoutUUIDs = try container.decodeIfPresent([String].self, forKey: .stepperHealthKitWorkoutUUIDs) ?? []
         streakDays = max(0, try container.decodeIfPresent(Int.self, forKey: .streakDays) ?? 0)
         sourceBundleID = try container.decodeIfPresent(String.self, forKey: .sourceBundleID) ?? "com.borisdev.Stepper"
     }
@@ -205,6 +221,15 @@ final class WorkoutSyncManager {
         max(0, fetchStepperActivity(for: date, sharedDefaults: sharedDefaults)?.stepperWorkoutCalories ?? 0)
     }
 
+    /// Normalizes workout identifiers across Stepper session IDs and HealthKit UUIDs.
+    nonisolated static func normalizedWorkoutIDSet(_ ids: some Sequence<String>) -> Set<String> {
+        Set(
+            ids
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+                .filter { !$0.isEmpty }
+        )
+    }
+
     /// Combines App Group Stepper workout calories and HealthKit Stepper workout calories without double-counting.
     nonisolated static func reconciledStepperCalories(
         appGroupStepperCalories: Int,
@@ -213,32 +238,101 @@ final class WorkoutSyncManager {
         max(0, max(appGroupStepperCalories, healthKitStepperCalories))
     }
 
-    /// Returns reconciled Stepper workout calories for `date` (deduped across App Group & cached HealthKit breakdown).
-    func stepperCalories(for date: Date, sharedDefaults: UserDefaults? = nil) -> Int {
+    /// Reconciles Stepper workout calories using canonical `stepperSessionIDs` and
+    /// `stepperHealthKitWorkoutUUIDs` when available. Only sums when BOTH sides provide
+    /// complete, explicitly non-overlapping canonical ID sets; otherwise falls back to
+    /// `max(appGroup, healthKit)` so legacy ID-space mismatches never double-count.
+    nonisolated static func reconciledStepperCalories(
+        appGroupPayload: StepperDailyActivityPayload?,
+        healthKitStepperCalories: Int,
+        healthKitStepperWorkoutIDs: Set<String>
+    ) -> Int {
+        let appCals = max(0, appGroupPayload?.stepperWorkoutCalories ?? 0)
+        let hkCals = max(0, healthKitStepperCalories)
+        guard appCals > 0, hkCals > 0, let payload = appGroupPayload else {
+            return max(appCals, hkCals)
+        }
+
+        let appSessionIDs = normalizedWorkoutIDSet(payload.stepperSessionIDs)
+        let appHKUUIDs = normalizedWorkoutIDSet(payload.stepperHealthKitWorkoutUUIDs)
+        let appLegacyIDs = normalizedWorkoutIDSet(payload.stepperWorkoutIDs)
+        let hkIDs = normalizedWorkoutIDSet(healthKitStepperWorkoutIDs)
+
+        let hasCompleteCanonicalSessionIDs = !appSessionIDs.isEmpty
+            && payload.stepperWorkoutCount > 0
+            && appSessionIDs.count == payload.stepperWorkoutCount
+
+        if hasCompleteCanonicalSessionIDs,
+           !hkIDs.isEmpty,
+           appSessionIDs.isDisjoint(with: hkIDs),
+           appHKUUIDs.isDisjoint(with: hkIDs),
+           appLegacyIDs.isDisjoint(with: hkIDs) {
+            return appCals + hkCals
+        }
+
+        return max(appCals, hkCals)
+    }
+
+    /// Returns reconciled Stepper workout calories for `date` (deduped across App Group & cached HealthKit calories).
+    /// When `isHealthKitEnabled` is `false`, cached HealthKit calories are ignored so deleted workouts clear immediately.
+    func stepperCalories(
+        for date: Date,
+        sharedDefaults: UserDefaults? = nil,
+        isHealthKitEnabled: Bool = true
+    ) -> Int {
         let key = Self.dateString(for: date)
         let appGroupCalories = fetchStepperWorkoutCalories(for: date, sharedDefaults: sharedDefaults)
-        let cachedCalories = reconciledStepperCaloriesByDateKey[key] ?? 0
+        let cachedHKCalories = isHealthKitEnabled ? (reconciledStepperCaloriesByDateKey[key] ?? 0) : 0
         return Self.reconciledStepperCalories(
             appGroupStepperCalories: appGroupCalories,
-            healthKitStepperCalories: cachedCalories
+            healthKitStepperCalories: cachedHKCalories
         )
     }
 
+    /// Resolves effective daily steps: HealthKit when enabled, otherwise Stepper's read-only App Group fallback.
+    func effectiveStepsCount(
+        for date: Date,
+        healthKitSteps: Int,
+        isHealthKitEnabled: Bool,
+        sharedDefaults: UserDefaults? = nil,
+        referenceDate: Date = Date()
+    ) -> Int {
+        if isHealthKitEnabled {
+            return max(0, healthKitSteps)
+        }
+        if Calendar.current.isDate(date, inSameDayAs: referenceDate), let todayStepperSteps {
+            return max(0, todayStepperSteps)
+        }
+        return max(0, fetchStepperActivity(for: date, sharedDefaults: sharedDefaults)?.steps ?? 0)
+    }
+
     /// Updates observable read-only Stepper attribution state after HealthKit + App Group reconciliation.
+    /// Stores ONLY positive HealthKit Stepper calories in the per-day cache and clears the entry when
+    /// HealthKit is disabled or reports `0` so deleted Stepper workouts never stick at stale calories.
+    /// Updates scalar `stepperCalories` and `todayStepperSteps` only when `date` matches `referenceDate`.
     func recordReconciledStepperActivity(
         for date: Date,
         appGroupPayload: StepperDailyActivityPayload?,
         healthKitStepperCalories: Int,
+        healthKitStepperWorkoutIDs: Set<String> = [],
+        isHealthKitEnabled: Bool = true,
         referenceDate: Date = Date()
     ) {
         let key = Self.dateString(for: date)
+        let effectiveHKCalories = isHealthKitEnabled ? max(0, healthKitStepperCalories) : 0
+        if effectiveHKCalories > 0 {
+            reconciledStepperCaloriesByDateKey[key] = effectiveHKCalories
+        } else {
+            reconciledStepperCaloriesByDateKey.removeValue(forKey: key)
+        }
+
         let reconciled = Self.reconciledStepperCalories(
-            appGroupStepperCalories: appGroupPayload?.stepperWorkoutCalories ?? 0,
-            healthKitStepperCalories: healthKitStepperCalories
+            appGroupPayload: appGroupPayload,
+            healthKitStepperCalories: effectiveHKCalories,
+            healthKitStepperWorkoutIDs: isHealthKitEnabled ? healthKitStepperWorkoutIDs : []
         )
-        reconciledStepperCaloriesByDateKey[key] = reconciled
-        stepperCalories = reconciled
         if Calendar.current.isDate(date, inSameDayAs: referenceDate) {
+            stepperCalories = reconciled
             todayStepperSteps = appGroupPayload?.steps
         }
     }
@@ -763,7 +857,8 @@ final class WorkoutSyncManager {
         otherExternalWorkoutCalories: Int = 0,
         healthKitTotalActiveCalories: Int,
         stepsCount: Int,
-        isHealthKitEnabled: Bool
+        isHealthKitEnabled: Bool,
+        stepperFallbackSteps: Int? = nil
     ) -> (workoutCalories: Int, activeCaloriesBurned: Int, stepsCount: Int) {
         let wtAndSharedWorkouts = max(0, max(workoutTrackerCalories, healthKitWorkoutCalories))
         let stepperWorkouts = reconciledStepperCalories(
@@ -777,7 +872,7 @@ final class WorkoutSyncManager {
             let activeBurn = max(max(0, healthKitTotalActiveCalories), totalWorkouts)
             return (totalWorkouts, activeBurn, max(0, stepsCount))
         } else {
-            return (totalWorkouts, totalWorkouts, 0)
+            return (totalWorkouts, totalWorkouts, max(0, stepperFallbackSteps ?? 0))
         }
     }
 

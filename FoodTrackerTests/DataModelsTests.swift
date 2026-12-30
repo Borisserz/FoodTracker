@@ -2053,7 +2053,7 @@ final class DataModelsTests: XCTestCase {
         XCTAssertEqual(combined.activeCaloriesBurned, 1_200)
         XCTAssertEqual(combined.stepsCount, 11_200)
 
-        // When HealthKit is disabled, Stepper App Group workout calories still flow through without steps.
+        // When HealthKit is disabled and no Stepper fallback steps are provided, Stepper App Group workout calories flow through with 0 steps.
         let combinedNoHK = WorkoutSyncManager.computeDailyBurn(
             localActivityCalories: 100,
             workoutTrackerCalories: 400,
@@ -2068,6 +2068,180 @@ final class DataModelsTests: XCTestCase {
         XCTAssertEqual(combinedNoHK.workoutCalories, 750)
         XCTAssertEqual(combinedNoHK.activeCaloriesBurned, 750)
         XCTAssertEqual(combinedNoHK.stepsCount, 0)
+
+        // When HealthKit is disabled and Stepper fallback steps are supplied, steps fall back to Stepper App Group.
+        let combinedNoHKWithStepperSteps = WorkoutSyncManager.computeDailyBurn(
+            localActivityCalories: 100,
+            workoutTrackerCalories: 400,
+            healthKitWorkoutCalories: 0,
+            stepperWorkoutCalories: 250,
+            healthKitStepperWorkoutCalories: 0,
+            otherExternalWorkoutCalories: 0,
+            healthKitTotalActiveCalories: 900,
+            stepsCount: 11_200,
+            isHealthKitEnabled: false,
+            stepperFallbackSteps: 8_350
+        )
+        XCTAssertEqual(combinedNoHKWithStepperSteps.workoutCalories, 750)
+        XCTAssertEqual(combinedNoHKWithStepperSteps.activeCaloriesBurned, 750)
+        XCTAssertEqual(combinedNoHKWithStepperSteps.stepsCount, 8_350)
+    }
+
+    func testStepperCacheClearsOnDeleteAndDoesNotClobberTodayScalar() throws {
+        let suiteName = "test.stepper.cache.\(UUID().uuidString)"
+        let sharedDefaults = UserDefaults(suiteName: suiteName)!
+        defer { sharedDefaults.removePersistentDomain(forName: suiteName) }
+
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+
+        let todayPayload = StepperDailyActivityPayload(
+            dateKey: WorkoutSyncManager.dateString(for: today),
+            updatedAt: today,
+            steps: 7_800,
+            stepperWorkoutCalories: 300,
+            stepperWorkoutCount: 1,
+            stepperSessionIDs: ["session-today"]
+        )
+        let yesterdayPayload = StepperDailyActivityPayload(
+            dateKey: WorkoutSyncManager.dateString(for: yesterday),
+            updatedAt: yesterday,
+            steps: 4_200,
+            stepperWorkoutCalories: 120,
+            stepperWorkoutCount: 1,
+            stepperSessionIDs: ["session-yday"]
+        )
+        sharedDefaults.set(try JSONEncoder().encode(todayPayload), forKey: WorkoutSyncManager.stepperActivityKey(for: today))
+
+        // Sync today with HK enabled (HK reports 300 kcal).
+        WorkoutSyncManager.shared.recordReconciledStepperActivity(
+            for: today,
+            appGroupPayload: todayPayload,
+            healthKitStepperCalories: 300,
+            isHealthKitEnabled: true,
+            referenceDate: today
+        )
+        XCTAssertEqual(WorkoutSyncManager.shared.stepperCalories, 300)
+        XCTAssertEqual(WorkoutSyncManager.shared.todayStepperSteps, 7_800)
+
+        // Syncing yesterday must NOT overwrite today's scalar properties.
+        WorkoutSyncManager.shared.recordReconciledStepperActivity(
+            for: yesterday,
+            appGroupPayload: yesterdayPayload,
+            healthKitStepperCalories: 120,
+            isHealthKitEnabled: true,
+            referenceDate: today
+        )
+        XCTAssertEqual(WorkoutSyncManager.shared.stepperCalories, 300)
+        XCTAssertEqual(WorkoutSyncManager.shared.todayStepperSteps, 7_800)
+
+        // Simulate Stepper deleting today's workout while FoodTracker has HK disabled.
+        let clearedPayload = StepperDailyActivityPayload(
+            dateKey: WorkoutSyncManager.dateString(for: today),
+            updatedAt: today,
+            steps: 7_800,
+            stepperWorkoutCalories: 0,
+            stepperWorkoutCount: 0,
+            stepperSessionIDs: []
+        )
+        sharedDefaults.set(try JSONEncoder().encode(clearedPayload), forKey: WorkoutSyncManager.stepperActivityKey(for: today))
+        XCTAssertEqual(
+            WorkoutSyncManager.shared.stepperCalories(for: today, sharedDefaults: sharedDefaults, isHealthKitEnabled: false),
+            0,
+            "HK-disabled reads must ignore stale cached HK calories immediately"
+        )
+
+        WorkoutSyncManager.shared.recordReconciledStepperActivity(
+            for: today,
+            appGroupPayload: clearedPayload,
+            healthKitStepperCalories: 300,
+            isHealthKitEnabled: false,
+            referenceDate: today
+        )
+        XCTAssertEqual(WorkoutSyncManager.shared.stepperCalories, 0)
+        XCTAssertEqual(
+            WorkoutSyncManager.shared.stepperCalories(for: today, sharedDefaults: sharedDefaults, isHealthKitEnabled: true),
+            0,
+            "Disabling HK during reconciliation must clear the per-day cache entry"
+        )
+        XCTAssertEqual(
+            WorkoutSyncManager.shared.effectiveStepsCount(
+                for: today,
+                healthKitSteps: 0,
+                isHealthKitEnabled: false,
+                sharedDefaults: sharedDefaults,
+                referenceDate: today
+            ),
+            7_800
+        )
+        XCTAssertEqual(
+            WorkoutSyncManager.shared.effectiveStepsCount(
+                for: today,
+                healthKitSteps: 9_100,
+                isHealthKitEnabled: true,
+                sharedDefaults: sharedDefaults,
+                referenceDate: today
+            ),
+            9_100
+        )
+    }
+
+    func testReconciledStepperCaloriesHandlesCanonicalAndLegacyIDsSafely() {
+        // Legacy payload (no stepperSessionIDs) with mismatched HK UUID vs session ID must NOT double-count.
+        let legacyPayload = StepperDailyActivityPayload(
+            dateKey: "2026-12-30",
+            steps: 5_000,
+            stepperWorkoutCalories: 220,
+            stepperWorkoutCount: 1,
+            stepperWorkoutIDs: ["HK-UUID-AAA"]
+        )
+        XCTAssertEqual(
+            WorkoutSyncManager.reconciledStepperCalories(
+                appGroupPayload: legacyPayload,
+                healthKitStepperCalories: 220,
+                healthKitStepperWorkoutIDs: Set(["SESSION-UUID-BBB"])
+            ),
+            220
+        )
+
+        // Canonical overlapping session IDs use max(appGroup, HK).
+        let canonicalOverlap = StepperDailyActivityPayload(
+            dateKey: "2026-12-30",
+            steps: 5_000,
+            stepperWorkoutCalories: 240,
+            stepperWorkoutCount: 1,
+            stepperWorkoutIDs: ["HK-UUID-AAA"],
+            stepperSessionIDs: ["SESSION-111"],
+            stepperHealthKitWorkoutUUIDs: ["HK-UUID-AAA"]
+        )
+        XCTAssertEqual(
+            WorkoutSyncManager.reconciledStepperCalories(
+                appGroupPayload: canonicalOverlap,
+                healthKitStepperCalories: 265,
+                healthKitStepperWorkoutIDs: Set(["session-111"])
+            ),
+            265
+        )
+
+        // Complete canonical session IDs strictly disjoint from HK IDs sum cleanly (mixed local-only + HK workout).
+        let canonicalDisjoint = StepperDailyActivityPayload(
+            dateKey: "2026-12-30",
+            steps: 5_000,
+            stepperWorkoutCalories: 150,
+            stepperWorkoutCount: 1,
+            stepperWorkoutIDs: [],
+            stepperSessionIDs: ["SESSION-LOCAL-1"],
+            stepperHealthKitWorkoutUUIDs: []
+        )
+        XCTAssertEqual(
+            WorkoutSyncManager.reconciledStepperCalories(
+                appGroupPayload: canonicalDisjoint,
+                healthKitStepperCalories: 200,
+                healthKitStepperWorkoutIDs: Set(["SESSION-WATCH-2"])
+            ),
+            350
+        )
     }
 
     func testLogWaterAndReconcilePreservesExternalWorkoutTrackerWater() throws {

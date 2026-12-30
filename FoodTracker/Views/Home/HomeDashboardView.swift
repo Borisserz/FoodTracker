@@ -560,7 +560,6 @@ struct HomeDashboardContentView: View {
             let existingSummary = DailySummary.fetchExisting(for: targetDate, in: context)
             let wtAppGroupCals = WorkoutSyncManager.shared.fetchWorkoutCalories(for: targetDate)
             let stepperAppGroupPayload = WorkoutSyncManager.shared.fetchStepperActivity(for: targetDate)
-            let stepperAppGroupCals = stepperAppGroupPayload?.stepperWorkoutCalories ?? 0
             let sharedWater = WorkoutSyncManager.shared.fetchWaterLiters(for: targetDate)
             let localCals = existingSummary?.localActivityCalories ?? 0
 
@@ -627,19 +626,28 @@ struct HomeDashboardContentView: View {
             WorkoutSyncManager.shared.recordReconciledStepperActivity(
                 for: targetDate,
                 appGroupPayload: stepperAppGroupPayload,
-                healthKitStepperCalories: hkWorkoutBreakdown.stepperCalories
+                healthKitStepperCalories: hkWorkoutBreakdown.stepperCalories,
+                healthKitStepperWorkoutIDs: hkWorkoutBreakdown.stepperWorkoutIDs,
+                isHealthKitEnabled: isHKEnabled
+            )
+
+            let reconciledStepperCals = WorkoutSyncManager.reconciledStepperCalories(
+                appGroupPayload: stepperAppGroupPayload,
+                healthKitStepperCalories: isHKEnabled ? hkWorkoutBreakdown.stepperCalories : 0,
+                healthKitStepperWorkoutIDs: isHKEnabled ? hkWorkoutBreakdown.stepperWorkoutIDs : []
             )
 
             let reconciled = WorkoutSyncManager.computeDailyBurn(
                 localActivityCalories: localCals,
                 workoutTrackerCalories: wtAppGroupCals,
                 healthKitWorkoutCalories: hkWorkoutBreakdown.workoutTrackerCalories,
-                stepperWorkoutCalories: stepperAppGroupCals,
-                healthKitStepperWorkoutCalories: hkWorkoutBreakdown.stepperCalories,
+                stepperWorkoutCalories: reconciledStepperCals,
+                healthKitStepperWorkoutCalories: isHKEnabled ? hkWorkoutBreakdown.stepperCalories : 0,
                 otherExternalWorkoutCalories: hkWorkoutBreakdown.otherExternalCalories,
                 healthKitTotalActiveCalories: hkTotalActiveCals,
                 stepsCount: fetchedSteps,
-                isHealthKitEnabled: isHKEnabled
+                isHealthKitEnabled: isHKEnabled,
+                stepperFallbackSteps: stepperAppGroupPayload?.steps
             )
 
             let shouldPersist = HomeDashboardHealthSync.shouldPersistSummary(
