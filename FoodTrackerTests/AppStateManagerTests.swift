@@ -70,5 +70,6 @@ final class AppStateManagerTests: XCTestCase {
         XCTAssertEqual(CrossAppLinkResolver.stepperAppURL.scheme, "stepper")
         XCTAssertEqual(CrossAppLinkResolver.stepperAppURL.host, "today")
         XCTAssertEqual(CrossAppLinkResolver.stepperAppURL.absoluteString, "stepper://today")
+        XCTAssertEqual(CrossAppLinkResolver.stepperLearnMoreURL.absoluteString, "https://borisserz.github.io/Stepper/")
     }
 }

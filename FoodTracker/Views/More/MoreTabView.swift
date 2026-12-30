@@ -29,6 +29,7 @@ private struct CoachTipItem: Identifiable {
 
 struct MoreTabView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @Environment(ThemeManager.self) private var themeManager
@@ -48,6 +49,8 @@ struct MoreTabView: View {
     @State private var showSetGoalSheet = false
     @State private var showMissingProfileAlert = false
     @State private var showProfileDestination = false
+    @State private var showStepperTeaserSheet = false
+    @State private var ecosystemRefreshTick = 0
     @State private var currentDayStart = Calendar.current.startOfDay(for: Date())
     @FocusState private var isFridgeSearchFocused: Bool
 
@@ -146,57 +149,64 @@ struct MoreTabView: View {
                 DynamicAuroraBackgroundView(paletteTrigger: appState.selectedTab, tabTag: 4)
                     .allowsHitTesting(false)
 
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 20) {
-                        // 1. Editorial Photo Hero Consultation Card
-                        aiCoachHeroCard
-                            .padding(.horizontal)
-                            .padding(.top, 8)
+                ScrollViewReader { scrollProxy in
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 20) {
+                            // 1. Editorial Photo Hero Consultation Card
+                            aiCoachHeroCard
+                                .padding(.horizontal)
+                                .padding(.top, 8)
 
-                        // 3. Clean 1-Tap Question Pills
-                        quickPromptsCarousel
+                            // 3. Clean 1-Tap Question Pills
+                            quickPromptsCarousel
 
-                        // 4. Daily Verdict & Photo Action Deck (Fix Macros / Hydration)
-                        dailyVerdictAndActionsSection
+                            // 4. Daily Verdict & Photo Action Deck (Fix Macros / Hydration)
+                            dailyVerdictAndActionsSection
 
-                        // 5. Goals & Daily Targets
-                        goalsAndTargetsSection
+                            // 5. Goals & Daily Targets
+                            goalsAndTargetsSection
 
-                        // 6. Daily Nutrition Tips Carousel
-                        dailyTipsSection
+                            // 6. Daily Nutrition Tips Carousel
+                            dailyTipsSection
 
-                        // 7. Fridge-to-Recipe Editorial Card (with Save to My Recipes)
-                        fridgeToRecipeSection
+                            // 7. Fridge-to-Recipe Editorial Card (with Save to My Recipes)
+                            fridgeToRecipeSection
 
-                        // 8. Visual Transformation Progress (Before/After)
-                        BeforeAfterView()
-                            .padding(.horizontal)
+                            // 8. Visual Transformation Progress (Before/After)
+                            BeforeAfterView()
+                                .padding(.horizontal)
 
-                        // 9. Connected Ecosystem & Profile Access
-                        connectedEcosystemSection
+                            // 9. Connected Ecosystem & Profile Access
+                            connectedEcosystemSection
 
-                        // 10. Cross-Promo Companion Banners
-                        VStack(spacing: 12) {
-                            crossPromoBanner
-                            if CrossAppLinkResolver.isStepperInstalled {
-                                stepperQuickLaunchBanner
+                            // 10. Cross-Promo Companion Banners
+                            VStack(spacing: 12) {
+                                crossPromoBanner
+                                stepperEcosystemBanner
+                                    .id("stepper_ecosystem_banner")
                             }
+                            .padding(.horizontal)
+
+                            // 11. Compliance Disclaimers, Report AI & App Info Footer
+                            NutritionMethodologyDisclaimerView(
+                                citations: [.dietaryGuidelines, .bmrAndTdee, .bmi],
+                                compact: true
+                            )
+                            .padding(.horizontal, 20)
+
+                            ReportAIContentButton(surface: "ai_coach_dashboard")
+
+                            footerSection
+                                .padding(.bottom, 32)
                         }
-                        .padding(.horizontal)
-
-                        // 11. Compliance Disclaimers, Report AI & App Info Footer
-                        NutritionMethodologyDisclaimerView(
-                            citations: [.dietaryGuidelines, .bmrAndTdee, .bmi],
-                            compact: true
-                        )
-                        .padding(.horizontal, 20)
-
-                        ReportAIContentButton(surface: "ai_coach_dashboard")
-
-                        footerSection
-                            .padding(.bottom, 32)
+                        .padding(.bottom, 100)
                     }
-                    .padding(.bottom, 100)
+                    .onAppear {
+                        handleDebugShowcaseActionIfNeeded(scrollProxy: scrollProxy)
+                    }
+                    .onChange(of: appState.requestedWidgetAction) { _, _ in
+                        handleDebugShowcaseActionIfNeeded(scrollProxy: scrollProxy)
+                    }
                 }
             }
             .navigationTitle("AI Coach")
@@ -220,10 +230,12 @@ struct MoreTabView: View {
                 viewModel = di.makeAICoachViewModel()
             }
             refreshDayIfNeeded()
+            ecosystemRefreshTick += 1
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
                 refreshDayIfNeeded()
+                ecosystemRefreshTick += 1
             }
         }
         .alert(
@@ -292,6 +304,35 @@ struct MoreTabView: View {
                 }
             )
         }
+        .sheet(isPresented: $showStepperTeaserSheet) {
+            StepperTeaserSheet(isInstalled: CrossAppLinkResolver.isStepperInstalled)
+                .presentationDetents([.medium, .large])
+                .presentationCornerRadius(32)
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    private func handleDebugShowcaseActionIfNeeded(scrollProxy: ScrollViewProxy) {
+        #if DEBUG
+        guard let action = appState.requestedWidgetAction else { return }
+        switch action {
+        case "stepperBanner":
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    scrollProxy.scrollTo("stepper_ecosystem_banner", anchor: .center)
+                }
+            }
+            appState.requestedWidgetAction = nil
+        case "stepperTeaser":
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                scrollProxy.scrollTo("stepper_ecosystem_banner", anchor: .center)
+                showStepperTeaserSheet = true
+            }
+            appState.requestedWidgetAction = nil
+        default:
+            break
+        }
+        #endif
     }
 
     // MARK: - Editorial Photo Hero Coach Card
@@ -1095,57 +1136,129 @@ struct MoreTabView: View {
         .buttonStyle(HUDSpringScaleButtonStyle(reduceMotion: reduceMotion))
     }
 
-    private var stepperQuickLaunchBanner: some View {
-        Button(action: {
+    private var stepperEcosystemBanner: some View {
+        let _ = ecosystemRefreshTick
+        let isInstalled = CrossAppLinkResolver.isStepperInstalled
+        let payload = WorkoutSyncManager.shared.fetchStepperActivity(for: currentDayStart)
+        let syncedSteps = max(0, payload?.steps ?? 0)
+        let syncedCalories = max(0, payload?.stepperWorkoutCalories ?? 0)
+        let hasLiveSync = syncedSteps > 0 || syncedCalories > 0
+
+        let coralTop = Color(red: 1.0, green: 0.34, blue: 0.20)
+        let coralBottom = Color(red: 0.86, green: 0.20, blue: 0.12)
+        let coralText = colorScheme == .dark
+            ? Color(red: 1.0, green: 0.45, blue: 0.32)
+            : Color(red: 0.78, green: 0.21, blue: 0.05)
+        let emeraldText = colorScheme == .dark
+            ? Color(red: 0.28, green: 0.86, blue: 0.60)
+            : Color(red: 0.06, green: 0.50, blue: 0.34)
+
+        let badgeKey: String = {
+            if isInstalled {
+                return hasLiveSync ? "Synced" : "Connected"
+            }
+            return "Coming Soon"
+        }()
+
+        let badgeColor: Color = isInstalled ? emeraldText : coralText
+        let badgeFill: Color = isInstalled
+            ? Color(red: 0.10, green: 0.72, blue: 0.50).opacity(colorScheme == .dark ? 0.22 : 0.12)
+            : coralTop.opacity(colorScheme == .dark ? 0.22 : 0.12)
+
+        let subtitleText: String = {
+            let formattedSteps = syncedSteps.formatted(.number)
+            let formattedKcal = syncedCalories.formatted(.number)
+            if syncedSteps > 0 && syncedCalories > 0 {
+                return String(format: String(localized: "%@ steps · %@ kcal today"), formattedSteps, formattedKcal)
+            } else if syncedSteps > 0 {
+                return String(format: String(localized: "%@ steps today"), formattedSteps)
+            } else if syncedCalories > 0 {
+                return String(format: String(localized: "%@ kcal today"), formattedKcal)
+            }
+            return String(localized: "Steps, GPS routes & daily burn sync")
+        }()
+
+        return Button(action: {
             TrackingManager.shared.track(.crossPromoTapped(app: "stepper"))
-            CrossAppLinkResolver.openStepper()
+            if isInstalled {
+                CrossAppLinkResolver.openStepper()
+            } else {
+                showStepperTeaserSheet = true
+            }
         }) {
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color.primary.opacity(0.08))
+                        .fill(
+                            LinearGradient(
+                                colors: [coralTop, coralBottom],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
                         .frame(width: 50, height: 50)
 
                     Image(systemName: "figure.walk")
-                        .font(.system(size: 22))
-                        .foregroundStyle(Color.primary)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(.white)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Stepper")
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(.primary)
+                    HStack(spacing: 6) {
+                        Text("Stepper")
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
 
-                    Text("Track steps, GPS routes & active burn")
+                        Text(LocalizedStringKey(badgeKey))
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(badgeColor)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(badgeFill, in: Capsule())
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+
+                    Text(subtitleText)
                         .font(.system(size: 12, weight: .medium, design: .rounded))
                         .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 4)
 
                 HStack(spacing: 4) {
-                    Text("Open")
-                    Image(systemName: "arrow.up.right")
+                    Text(LocalizedStringKey(isInstalled ? "Open" : "Preview"))
+                    Image(systemName: isInstalled ? "arrow.up.right" : "chevron.right")
                         .font(.system(size: 10, weight: .bold))
                 }
                 .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(isInstalled ? Color.primary : coralText)
                 .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Color(UIColor.tertiarySystemGroupedBackground))
-                .clipShape(Capsule())
+                .frame(minHeight: 34)
+                .background(
+                    isInstalled
+                        ? Color(UIColor.tertiarySystemGroupedBackground)
+                        : coralTop.opacity(colorScheme == .dark ? 0.18 : 0.10),
+                    in: Capsule()
+                )
+                .fixedSize(horizontal: true, vertical: false)
             }
             .padding(14)
+            .frame(minHeight: 74)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(Color(UIColor.secondarySystemGroupedBackground))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+                    .strokeBorder(coralTop.opacity(colorScheme == .dark ? 0.28 : 0.20), lineWidth: 1)
             )
         }
         .buttonStyle(HUDSpringScaleButtonStyle(reduceMotion: reduceMotion))
+        .accessibilityIdentifier("ft.ecosystem.stepperBanner")
     }
 
     // MARK: - Footer
@@ -1400,6 +1513,165 @@ private struct HUDSpringScaleButtonStyle: ButtonStyle {
         configuration.label
             .scaleEffect(reduceMotion || !configuration.isPressed ? 1.0 : 0.96)
             .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
+// MARK: - Stepper Ecosystem Teaser Sheet
+
+private struct StepperTeaserSheet: View {
+    let isInstalled: Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    private let coralTop = Color(red: 1.0, green: 0.34, blue: 0.20)
+    private let coralBottom = Color(red: 0.86, green: 0.20, blue: 0.12)
+
+    private var coralText: Color {
+        colorScheme == .dark
+            ? Color(red: 1.0, green: 0.45, blue: 0.32)
+            : Color(red: 0.78, green: 0.21, blue: 0.05)
+    }
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 20) {
+                VStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [coralTop, coralBottom],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .frame(width: 76, height: 76)
+                            .shadow(color: coralTop.opacity(0.32), radius: 14, y: 6)
+
+                        Image(systemName: "figure.walk")
+                            .font(.system(size: 34, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+
+                    VStack(spacing: 6) {
+                        HStack(spacing: 8) {
+                            Text("Stepper")
+                                .font(.title2.weight(.heavy))
+                                .fontDesign(.rounded)
+                                .foregroundStyle(.primary)
+
+                            Text(LocalizedStringKey(isInstalled ? "Connected" : "Coming Soon"))
+                                .font(.caption.weight(.bold))
+                                .fontDesign(.rounded)
+                                .foregroundStyle(isInstalled ? Color(red: 0.06, green: 0.50, blue: 0.34) : coralText)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(
+                                    (isInstalled ? Color(red: 0.10, green: 0.72, blue: 0.50) : coralTop)
+                                        .opacity(colorScheme == .dark ? 0.22 : 0.12),
+                                    in: Capsule()
+                                )
+                        }
+
+                        Text("Steps, GPS walks, and daily active burn — synced automatically with FoodTracker & Workout Tracker.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.top, 20)
+
+                VStack(spacing: 12) {
+                    featureRow(
+                        icon: "figure.walk.motion",
+                        title: "Live Steps & GPS Routes",
+                        subtitle: "Daily step ring, outdoor routes, and pace without battery drain."
+                    )
+                    featureRow(
+                        icon: "arrow.triangle.2.circlepath",
+                        title: "Unified Ecosystem Sync",
+                        subtitle: "Steps and workouts flow into FoodTracker with zero double-counting."
+                    )
+                    featureRow(
+                        icon: "sparkles",
+                        title: "Personal AI Walk Coach",
+                        subtitle: "Clear daily targets and progress insights in one tap."
+                    )
+                }
+
+                VStack(spacing: 10) {
+                    Button {
+                        if isInstalled {
+                            CrossAppLinkResolver.openStepper()
+                        } else {
+                            CrossAppLinkResolver.openStepperLearnMore()
+                        }
+                        dismiss()
+                    } label: {
+                        Text(LocalizedStringKey(isInstalled ? "Open Stepper" : "Learn More"))
+                            .font(.headline.weight(.bold))
+                            .fontDesign(.rounded)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 52)
+                            .background(
+                                LinearGradient(
+                                    colors: [coralTop, coralBottom],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                in: Capsule()
+                            )
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("Done")
+                            .font(.subheadline.weight(.semibold))
+                            .fontDesign(.rounded)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.top, 4)
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 20)
+        }
+        .accessibilityIdentifier("ft.stepper.teaserSheet")
+    }
+
+    private func featureRow(icon: String, title: LocalizedStringKey, subtitle: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(coralTop.opacity(colorScheme == .dark ? 0.20 : 0.12))
+                    .frame(width: 40, height: 40)
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(coralText)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.weight(.bold))
+                    .fontDesign(.rounded)
+                    .foregroundStyle(.primary)
+                Text(subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(Color(UIColor.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 

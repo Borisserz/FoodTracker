@@ -429,11 +429,16 @@ struct BurnedDetailsCard: View {
                 if stepperCalories > 0 {
                     Divider().padding(.leading, 80)
 
+                    let stepperSteps = WorkoutSyncManager.shared.fetchStepperActivity(for: summary.date)?.steps ?? 0
+                    let stepperSubtitle: String = stepperSteps > 0
+                        ? String(format: String(localized: "%lld steps · Walks & Runs"), stepperSteps)
+                        : String(localized: "Walks & Runs")
+
                     ActivitySourceRow(
                         icon: "figure.walk",
-                        iconColor: EditorialPalette.oceanSlate,
+                        iconColor: Color(red: 0.90, green: 0.28, blue: 0.14),
                         title: "Stepper",
-                        subtitle: "Walks & Runs",
+                        subtitle: stepperSubtitle,
                         calories: stepperCalories,
                         verticalPadding: rowVerticalPadding
                     )
