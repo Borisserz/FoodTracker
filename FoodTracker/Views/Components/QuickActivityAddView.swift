@@ -207,14 +207,23 @@ struct QuickActivityAddView: View {
 
         let shouldSyncHealthKit = users.first?.isHealthKitEnabled == true
         let wtCals = WorkoutSyncManager.shared.fetchWorkoutCalories(for: targetSummary.date)
+        let stepperPayload = WorkoutSyncManager.shared.fetchStepperActivity(for: targetSummary.date)
+        let stepperCals = WorkoutSyncManager.shared.stepperCalories(
+            for: targetSummary.date,
+            isHealthKitEnabled: shouldSyncHealthKit
+        )
+        let priorNonStepperExternal = max(0, priorExternalWorkouts - stepperCals)
         let reconciled = WorkoutSyncManager.computeDailyBurn(
             localActivityCalories: targetSummary.localActivityCalories,
             workoutTrackerCalories: wtCals,
-            healthKitWorkoutCalories: priorExternalWorkouts,
+            healthKitWorkoutCalories: priorNonStepperExternal,
+            stepperWorkoutCalories: stepperCals,
             otherExternalWorkoutCalories: 0,
             healthKitTotalActiveCalories: max(targetSummary.activeCaloriesBurned, targetSummary.activeCaloriesBurned + cals),
             stepsCount: targetSummary.stepsCount,
-            isHealthKitEnabled: shouldSyncHealthKit
+            isHealthKitEnabled: shouldSyncHealthKit,
+            stepperFallbackSteps: stepperPayload?.steps,
+            stepperUpdatedAt: stepperPayload?.updatedAt
         )
         targetSummary.workoutCalories = reconciled.workoutCalories
         targetSummary.activeCaloriesBurned = reconciled.activeCaloriesBurned

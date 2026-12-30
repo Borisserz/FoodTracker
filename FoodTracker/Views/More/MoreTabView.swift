@@ -230,13 +230,24 @@ struct MoreTabView: View {
                 viewModel = di.makeAICoachViewModel()
             }
             refreshDayIfNeeded()
+            WorkoutSyncManager.shared.startObservingStepperUpdates()
+            WorkoutSyncManager.shared.refreshTodayStepperPayload()
             ecosystemRefreshTick += 1
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
                 refreshDayIfNeeded()
+                WorkoutSyncManager.shared.refreshTodayStepperPayload()
                 ecosystemRefreshTick += 1
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            refreshDayIfNeeded()
+            WorkoutSyncManager.shared.refreshTodayStepperPayload()
+            ecosystemRefreshTick += 1
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .stepperEcosystemDidUpdate)) { _ in
+            ecosystemRefreshTick += 1
         }
         .alert(
             "AI Coach",
@@ -1138,6 +1149,7 @@ struct MoreTabView: View {
 
     private var stepperEcosystemBanner: some View {
         let _ = ecosystemRefreshTick
+        let _ = WorkoutSyncManager.shared.stepperSyncRevision
         let isInstalled = CrossAppLinkResolver.isStepperInstalled
         let payload = WorkoutSyncManager.shared.fetchStepperActivity(for: currentDayStart)
         let syncedSteps = max(0, payload?.steps ?? 0)
@@ -1180,9 +1192,7 @@ struct MoreTabView: View {
 
         return Button(action: {
             TrackingManager.shared.track(.crossPromoTapped(app: "stepper"))
-            if isInstalled {
-                CrossAppLinkResolver.openStepper()
-            } else {
+            CrossAppLinkResolver.handleStepperTap(isInstalled: isInstalled) {
                 showStepperTeaserSheet = true
             }
         }) {
@@ -1518,7 +1528,7 @@ private struct HUDSpringScaleButtonStyle: ButtonStyle {
 
 // MARK: - Stepper Ecosystem Teaser Sheet
 
-private struct StepperTeaserSheet: View {
+struct StepperTeaserSheet: View {
     let isInstalled: Bool
 
     @Environment(\.dismiss) private var dismiss

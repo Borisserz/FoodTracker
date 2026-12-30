@@ -2,14 +2,24 @@ import SwiftUI
 import Observation
 
 enum CrossAppLinkResolver {
+    enum StepperTapDestination: Equatable {
+        case openApp(URL)
+        case showTeaserSheet
+    }
+
     static let workoutTrackerAppURL = URL(string: "workouttracker://tab?index=0")!
     static let workoutTrackerStoreURL = URL(string: "https://apps.apple.com/app/id6774895106")!
+    static let stepperSchemeURL = URL(string: "stepper://")!
     static let stepperAppURL = URL(string: "stepper://today")!
     static let stepperLearnMoreURL = URL(string: "https://borisserz.github.io/Stepper/")!
 
     @MainActor
     static var isStepperInstalled: Bool {
-        UIApplication.shared.canOpenURL(stepperAppURL)
+        UIApplication.shared.canOpenURL(stepperSchemeURL)
+    }
+
+    static func resolveStepperTapDestination(isInstalled: Bool) -> StepperTapDestination {
+        isInstalled ? .openApp(stepperAppURL) : .showTeaserSheet
     }
 
     @MainActor
@@ -25,6 +35,28 @@ enum CrossAppLinkResolver {
     static func openStepper() {
         guard isStepperInstalled else { return }
         UIApplication.shared.open(stepperAppURL)
+    }
+
+    @MainActor
+    static func handleStepperTap(
+        isInstalled: Bool? = nil,
+        openURL: (@MainActor (URL) -> Void)? = nil,
+        showTeaser: () -> Void
+    ) {
+        let generator = UIImpactFeedbackGenerator(style: .light)
+        generator.prepare()
+        generator.impactOccurred()
+
+        switch resolveStepperTapDestination(isInstalled: isInstalled ?? isStepperInstalled) {
+        case .openApp(let url):
+            if let openURL {
+                openURL(url)
+            } else {
+                UIApplication.shared.open(url)
+            }
+        case .showTeaserSheet:
+            showTeaser()
+        }
     }
 
     @MainActor

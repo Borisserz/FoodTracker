@@ -177,6 +177,8 @@ struct FoodTrackerApp: App {
             }
             .onChange(of: scenePhase, initial: true) { _, newPhase in
                 if newPhase == .active {
+                    WorkoutSyncManager.shared.startObservingStepperUpdates()
+                    WorkoutSyncManager.shared.refreshTodayStepperPayload()
                     if let di = diContainer {
                         SharedModelContainer.refreshMainContext(di.modelContainer.mainContext)
                     }
@@ -213,6 +215,8 @@ struct FoodTrackerApp: App {
         LocalDataResetService.executePendingWipeIfNeeded(in: container.mainContext)
 
         let di = DIContainer(modelContainer: container)
+        WorkoutSyncManager.shared.startObservingStepperUpdates()
+        WorkoutSyncManager.shared.refreshTodayStepperPayload()
         AppDelegate.activeAppState = di.appState
         if let pendingRoute = AppDelegate.pendingNotificationRoute {
             di.appState.requestedWidgetAction = pendingRoute

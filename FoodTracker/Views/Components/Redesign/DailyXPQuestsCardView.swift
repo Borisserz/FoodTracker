@@ -70,12 +70,14 @@ enum DailyXPQuestsEvaluator {
         _ quest: QuestType,
         summary: DailySummary?,
         waterGoalLiters: Double = 2.5,
-        proteinGoalGrams: Double = 150.0
+        proteinGoalGrams: Double = 150.0,
+        stepGoal: Int = WorkoutSyncManager.defaultStepGoal
     ) -> Bool {
         guard let summary else { return false }
         switch quest {
         case .steps:
-            return summary.stepsCount >= 10_000
+            let goal = max(WorkoutSyncManager.minimumValidStepperStepGoal, stepGoal)
+            return summary.stepsCount >= goal
         case .meals:
             let loggedSlots = Set((summary.meals ?? []).filter { $0.totalCalories > 0 }.map { DailySummary.canonicalMealSlot($0.title) })
             return loggedSlots.count >= 3
@@ -92,12 +94,13 @@ enum DailyXPQuestsEvaluator {
         for quest: QuestType,
         summary: DailySummary?,
         waterGoalLiters: Double = 2.5,
-        proteinGoalGrams: Double = 150.0
+        proteinGoalGrams: Double = 150.0,
+        stepGoal: Int = WorkoutSyncManager.defaultStepGoal
     ) -> QuestProgress {
         switch quest {
         case .steps:
             let current = Double(summary?.stepsCount ?? 0)
-            let target = 10_000.0
+            let target = Double(max(WorkoutSyncManager.minimumValidStepperStepGoal, stepGoal))
             return QuestProgress(current: current, target: target, ratio: min(1.0, max(0.0, current / target)))
         case .meals:
             let slots = Set((summary?.meals ?? []).filter { $0.totalCalories > 0 }.map { DailySummary.canonicalMealSlot($0.title) })
@@ -304,13 +307,18 @@ struct DailyXPQuestsCardView: View {
                     }
                 }
 
-                let stepsProg = DailyXPQuestsEvaluator.progress(for: .steps, summary: todaySummary)
-                let stepsSatisfied = DailyXPQuestsEvaluator.isQuestSatisfied(.steps, summary: todaySummary)
-                let stepsLeft = max(0, 10_000 - Int(stepsProg.current))
+                let _ = WorkoutSyncManager.shared.stepperSyncRevision
+                let syncedStepGoal = WorkoutSyncManager.shared.effectiveStepGoal(for: Date())
+                let stepsProg = DailyXPQuestsEvaluator.progress(for: .steps, summary: todaySummary, stepGoal: syncedStepGoal)
+                let stepsSatisfied = DailyXPQuestsEvaluator.isQuestSatisfied(.steps, summary: todaySummary, stepGoal: syncedStepGoal)
+                let stepsLeft = max(0, syncedStepGoal - Int(stepsProg.current))
+                let stepsTitle = syncedStepGoal == WorkoutSyncManager.defaultStepGoal
+                    ? String(localized: "Walk 10,000 steps")
+                    : String(format: String(localized: "Walk %@ steps"), syncedStepGoal.formatted(.number))
                 XPQuestRow(
                     icon: "figure.walk",
-                    title: String(localized: "Walk 10,000 steps"),
-                    progressText: "\(Int(stepsProg.current).formatted()) / 10,000",
+                    title: stepsTitle,
+                    progressText: "\(Int(stepsProg.current).formatted()) / \(syncedStepGoal.formatted())",
                     progressRatio: stepsProg.ratio,
                     xp: 150,
                     isAccepted: isAccepted("steps"),

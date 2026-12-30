@@ -67,9 +67,45 @@ final class AppStateManagerTests: XCTestCase {
     }
 
     func testStepperCrossAppLinkResolverURL() {
+        XCTAssertEqual(CrossAppLinkResolver.stepperSchemeURL.absoluteString, "stepper://")
         XCTAssertEqual(CrossAppLinkResolver.stepperAppURL.scheme, "stepper")
         XCTAssertEqual(CrossAppLinkResolver.stepperAppURL.host, "today")
         XCTAssertEqual(CrossAppLinkResolver.stepperAppURL.absoluteString, "stepper://today")
         XCTAssertEqual(CrossAppLinkResolver.stepperLearnMoreURL.absoluteString, "https://borisserz.github.io/Stepper/")
+    }
+
+    @MainActor
+    func testStepperTapRoutingInstalledAndNotInstalled() {
+        XCTAssertEqual(
+            CrossAppLinkResolver.resolveStepperTapDestination(isInstalled: true),
+            .openApp(CrossAppLinkResolver.stepperAppURL)
+        )
+        XCTAssertEqual(
+            CrossAppLinkResolver.resolveStepperTapDestination(isInstalled: false),
+            .showTeaserSheet
+        )
+
+        var openedURL: URL?
+        var didShowTeaser = false
+        CrossAppLinkResolver.handleStepperTap(
+            isInstalled: true,
+            openURL: { openedURL = $0 },
+            showTeaser: { didShowTeaser = true }
+        )
+        XCTAssertEqual(openedURL, CrossAppLinkResolver.stepperAppURL)
+        XCTAssertFalse(didShowTeaser)
+
+        openedURL = nil
+        didShowTeaser = false
+        CrossAppLinkResolver.handleStepperTap(
+            isInstalled: false,
+            openURL: { openedURL = $0 },
+            showTeaser: { didShowTeaser = true }
+        )
+        XCTAssertNil(openedURL)
+        XCTAssertTrue(didShowTeaser)
+
+        XCTAssertEqual(WorkoutSyncManager.ecosystemStepperUpdatedNotification, "com.borisdev.ecosystem.stepper.updated")
+        XCTAssertEqual(WorkoutSyncManager.ecosystemFoodUpdatedNotification, "com.borisdev.ecosystem.food.updated")
     }
 }

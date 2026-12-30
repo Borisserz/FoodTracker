@@ -1,6 +1,11 @@
+import CoreFoundation
 import Foundation
 import Observation
 import SwiftData
+
+extension Notification.Name {
+    static let stepperEcosystemDidUpdate = Notification.Name("com.borisdev.ecosystem.stepper.didUpdateLocal")
+}
 
 /// Additive daily activity payload published by Stepper to `group.com.borisdev.WorkoutTracker`
 /// under `stepper_activity_yyyy-MM-dd`. Strictly read-only in FoodTracker.
@@ -98,6 +103,11 @@ final class WorkoutSyncManager {
     nonisolated static let workoutTrackerBrandName = "AI Workout"
     nonisolated static let stepperBrandName = "Stepper"
     nonisolated static let externalWaterSentinelID = "external:workouttracker"
+    nonisolated static let defaultStepGoal = 10_000
+    nonisolated static let minimumValidStepperStepGoal = 1_000
+    nonisolated static let freshStepperPayloadWindowSeconds: TimeInterval = 600
+    nonisolated static let ecosystemStepperUpdatedNotification = "com.borisdev.ecosystem.stepper.updated"
+    nonisolated static let ecosystemFoodUpdatedNotification = "com.borisdev.ecosystem.food.updated"
     private nonisolated static let stepperActivityPrefix = "stepper_activity_"
     private nonisolated static let lastSyncedWaterPrefix = "wt_last_synced_water_"
     private nonisolated static let waterLitersPrefix = "water_liters_"
@@ -109,7 +119,68 @@ final class WorkoutSyncManager {
     private(set) var stepperCalories: Int = 0
     /// Latest read-only daily step count reported by Stepper for today (nil when Stepper is absent).
     private(set) var todayStepperSteps: Int?
+    /// Latest read-only daily step goal reported by Stepper for today (defaults to 10,000 when absent or < 1,000).
+    private(set) var todayStepperStepGoal: Int = WorkoutSyncManager.defaultStepGoal
+    /// Timestamp of the latest read-only Stepper payload for today.
+    private(set) var todayStepperUpdatedAt: Date?
+    /// Incremented whenever today's Stepper payload is reloaded (Darwin push, foreground, or reconciliation).
+    private(set) var stepperSyncRevision: Int = 0
+    private var isObservingStepperUpdates = false
     private var reconciledStepperCaloriesByDateKey: [String: Int] = [:]
+
+    var isStepperSyncedToday: Bool {
+        (todayStepperSteps ?? 0) > 0 || stepperCalories > 0 || todayStepperUpdatedAt != nil
+    }
+
+    private nonisolated static let stepperUpdatedDarwinCallback: CFNotificationCallback = { _, _, _, _, _ in
+        Task { @MainActor in
+            WorkoutSyncManager.shared.handleStepperUpdatedNotification()
+        }
+    }
+
+    /// Registers a single Darwin notification observer for `"com.borisdev.ecosystem.stepper.updated"`.
+    func startObservingStepperUpdates() {
+        guard !isObservingStepperUpdates else { return }
+        isObservingStepperUpdates = true
+        let center = CFNotificationCenterGetDarwinNotifyCenter()
+        let name = CFNotificationName(Self.ecosystemStepperUpdatedNotification as CFString)
+        CFNotificationCenterAddObserver(
+            center,
+            Unmanaged.passUnretained(self).toOpaque(),
+            Self.stepperUpdatedDarwinCallback,
+            name.rawValue,
+            nil,
+            .deliverImmediately
+        )
+    }
+
+    /// Broadcasts `"com.borisdev.ecosystem.food.updated"` after writing shared ecosystem state.
+    nonisolated static func postFoodUpdatedDarwinNotification() {
+        let center = CFNotificationCenterGetDarwinNotifyCenter()
+        let name = CFNotificationName(ecosystemFoodUpdatedNotification as CFString)
+        CFNotificationCenterPostNotification(center, name, nil, nil, true)
+    }
+
+    /// Handles a Darwin push from Stepper: refreshes today's cached payload and alerts active SwiftUI screens.
+    func handleStepperUpdatedNotification(sharedDefaults: UserDefaults? = nil, referenceDate: Date = Date()) {
+        refreshTodayStepperPayload(sharedDefaults: sharedDefaults, referenceDate: referenceDate)
+        NotificationCenter.default.post(name: .stepperEcosystemDidUpdate, object: nil)
+    }
+
+    /// Reloads today's read-only Stepper payload from the App Group without discarding cached HealthKit workout calories.
+    func refreshTodayStepperPayload(sharedDefaults: UserDefaults? = nil, referenceDate: Date = Date()) {
+        let payload = fetchStepperActivity(for: referenceDate, sharedDefaults: sharedDefaults)
+        todayStepperSteps = payload?.steps
+        todayStepperStepGoal = Self.effectiveStepGoal(stepperPayload: payload)
+        todayStepperUpdatedAt = payload?.updatedAt
+        let key = Self.dateString(for: referenceDate)
+        let cachedHKCalories = reconciledStepperCaloriesByDateKey[key] ?? 0
+        stepperCalories = Self.reconciledStepperCalories(
+            appGroupStepperCalories: payload?.stepperWorkoutCalories ?? 0,
+            healthKitStepperCalories: cachedHKCalories
+        )
+        stepperSyncRevision &+= 1
+    }
 
     nonisolated static func standardWaterGlassMl(useMetric: Bool) -> Double {
         useMetric ? 250.0 : (8.0 * 29.5735)
@@ -289,27 +360,108 @@ final class WorkoutSyncManager {
         )
     }
 
-    /// Resolves effective daily steps: HealthKit when enabled, otherwise Stepper's read-only App Group fallback.
+    /// Returns the active daily step goal, adopting Stepper's goal when `>= 1,000`.
+    nonisolated static func effectiveStepGoal(stepperPayload: StepperDailyActivityPayload?) -> Int {
+        guard let goal = stepperPayload?.stepGoal, goal >= minimumValidStepperStepGoal else {
+            return defaultStepGoal
+        }
+        return goal
+    }
+
+    /// Returns the active daily step goal for `date`, preferring today's cached Stepper goal when available.
+    func effectiveStepGoal(
+        for date: Date,
+        sharedDefaults: UserDefaults? = nil,
+        referenceDate: Date = Date()
+    ) -> Int {
+        let _ = stepperSyncRevision
+        if Calendar.current.isDate(date, inSameDayAs: referenceDate),
+           todayStepperUpdatedAt != nil || todayStepperSteps != nil {
+            return todayStepperStepGoal
+        }
+        return Self.effectiveStepGoal(stepperPayload: fetchStepperActivity(for: date, sharedDefaults: sharedDefaults))
+    }
+
+    /// Smart merge so FoodTracker's steps match Stepper 1:1 whenever Stepper has a fresh or higher count
+    /// for the day, while never dropping valid HealthKit steps or regressing to stale counts.
+    nonisolated static func mergedStepsCount(
+        healthKitSteps: Int,
+        stepperPayload: StepperDailyActivityPayload?,
+        isHealthKitEnabled: Bool,
+        now: Date = Date()
+    ) -> Int {
+        mergedStepsCount(
+            healthKitSteps: healthKitSteps,
+            stepperSteps: stepperPayload?.steps,
+            stepperUpdatedAt: stepperPayload?.updatedAt,
+            isHealthKitEnabled: isHealthKitEnabled,
+            now: now
+        )
+    }
+
+    nonisolated static func mergedStepsCount(
+        healthKitSteps: Int,
+        stepperSteps: Int?,
+        stepperUpdatedAt: Date?,
+        isHealthKitEnabled: Bool,
+        now: Date = Date()
+    ) -> Int {
+        let hk = max(0, healthKitSteps)
+        guard isHealthKitEnabled else {
+            return max(0, stepperSteps ?? 0)
+        }
+        guard let stepperSteps else {
+            return hk
+        }
+        let sp = max(0, stepperSteps)
+        guard sp > 0 else {
+            return hk
+        }
+        let isFresh: Bool = {
+            guard let updatedAt = stepperUpdatedAt else { return false }
+            let age = now.timeIntervalSince(updatedAt)
+            return age >= -60 && age <= freshStepperPayloadWindowSeconds
+        }()
+        if isFresh || sp >= hk {
+            return max(hk, sp)
+        }
+        return hk
+    }
+
+    /// Resolves effective daily steps, merging Stepper's fresh/higher App Group count with HealthKit.
     func effectiveStepsCount(
         for date: Date,
         healthKitSteps: Int,
         isHealthKitEnabled: Bool,
         sharedDefaults: UserDefaults? = nil,
-        referenceDate: Date = Date()
+        referenceDate: Date = Date(),
+        now: Date = Date()
     ) -> Int {
-        if isHealthKitEnabled {
-            return max(0, healthKitSteps)
+        let payload = fetchStepperActivity(for: date, sharedDefaults: sharedDefaults)
+        if let payload {
+            return Self.mergedStepsCount(
+                healthKitSteps: healthKitSteps,
+                stepperPayload: payload,
+                isHealthKitEnabled: isHealthKitEnabled,
+                now: now
+            )
         }
-        if Calendar.current.isDate(date, inSameDayAs: referenceDate), let todayStepperSteps {
-            return max(0, todayStepperSteps)
+        if Calendar.current.isDate(date, inSameDayAs: referenceDate) {
+            return Self.mergedStepsCount(
+                healthKitSteps: healthKitSteps,
+                stepperSteps: todayStepperSteps,
+                stepperUpdatedAt: todayStepperUpdatedAt,
+                isHealthKitEnabled: isHealthKitEnabled,
+                now: now
+            )
         }
-        return max(0, fetchStepperActivity(for: date, sharedDefaults: sharedDefaults)?.steps ?? 0)
+        return isHealthKitEnabled ? max(0, healthKitSteps) : 0
     }
 
     /// Updates observable read-only Stepper attribution state after HealthKit + App Group reconciliation.
     /// Stores ONLY positive HealthKit Stepper calories in the per-day cache and clears the entry when
     /// HealthKit is disabled or reports `0` so deleted Stepper workouts never stick at stale calories.
-    /// Updates scalar `stepperCalories` and `todayStepperSteps` only when `date` matches `referenceDate`.
+    /// Updates scalar `stepperCalories`, `todayStepperSteps`, and `todayStepperStepGoal` only when `date` matches `referenceDate`.
     func recordReconciledStepperActivity(
         for date: Date,
         appGroupPayload: StepperDailyActivityPayload?,
@@ -334,6 +486,9 @@ final class WorkoutSyncManager {
         if Calendar.current.isDate(date, inSameDayAs: referenceDate) {
             stepperCalories = reconciled
             todayStepperSteps = appGroupPayload?.steps
+            todayStepperStepGoal = Self.effectiveStepGoal(stepperPayload: appGroupPayload)
+            todayStepperUpdatedAt = appGroupPayload?.updatedAt
+            stepperSyncRevision &+= 1
         }
     }
 
@@ -388,6 +543,9 @@ final class WorkoutSyncManager {
         let waterKey = Self.waterLitersKey(for: date)
         if let defaults = sharedDefaults ?? defaultSharedDefaults {
             defaults.set(sanitized, forKey: waterKey)
+            if sharedDefaults == nil {
+                Self.postFoodUpdatedDarwinNotification()
+            }
         }
         let syncDefaults = resolveSyncStateDefaults(appGroupDefaults: appGroupDefaults, localDefaults: localDefaults)
         syncDefaults.set(sanitized, forKey: Self.lastSyncedWaterKey(for: date))
@@ -858,7 +1016,9 @@ final class WorkoutSyncManager {
         healthKitTotalActiveCalories: Int,
         stepsCount: Int,
         isHealthKitEnabled: Bool,
-        stepperFallbackSteps: Int? = nil
+        stepperFallbackSteps: Int? = nil,
+        stepperUpdatedAt: Date? = nil,
+        now: Date = Date()
     ) -> (workoutCalories: Int, activeCaloriesBurned: Int, stepsCount: Int) {
         let wtAndSharedWorkouts = max(0, max(workoutTrackerCalories, healthKitWorkoutCalories))
         let stepperWorkouts = reconciledStepperCalories(
@@ -867,12 +1027,19 @@ final class WorkoutSyncManager {
         )
         let externalWorkouts = wtAndSharedWorkouts + stepperWorkouts + max(0, otherExternalWorkoutCalories)
         let totalWorkouts = max(0, localActivityCalories) + externalWorkouts
+        let resolvedSteps = mergedStepsCount(
+            healthKitSteps: stepsCount,
+            stepperSteps: stepperFallbackSteps,
+            stepperUpdatedAt: stepperUpdatedAt,
+            isHealthKitEnabled: isHealthKitEnabled,
+            now: now
+        )
 
         if isHealthKitEnabled {
             let activeBurn = max(max(0, healthKitTotalActiveCalories), totalWorkouts)
-            return (totalWorkouts, activeBurn, max(0, stepsCount))
+            return (totalWorkouts, activeBurn, resolvedSteps)
         } else {
-            return (totalWorkouts, totalWorkouts, max(0, stepperFallbackSteps ?? 0))
+            return (totalWorkouts, totalWorkouts, resolvedSteps)
         }
     }
 

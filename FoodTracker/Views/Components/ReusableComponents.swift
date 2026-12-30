@@ -125,12 +125,14 @@ struct DynamicEnergyDashboard: View {
     let summary: DailySummary
     let summaries: [DailySummary]
     let user: User?
+    var onStepperTap: (() -> Void)? = nil
 
     @State private var selectedTab: EnergyTab = .eaten
 
     @State private var eatenPage = 0
     @State private var burnedPage = 0
     @State private var netPage = 0
+    @State private var showFallbackStepperTeaserSheet = false
 
     private var currentSubPages: [String] {
         switch selectedTab {
@@ -207,7 +209,7 @@ struct DynamicEnergyDashboard: View {
                     VStack(spacing: 10) {
                         TabView(selection: $burnedPage) {
                             BurnedRingCard(summary: summary, user: user).tag(0)
-                            BurnedDetailsCard(summary: summary).tag(1)
+                            BurnedDetailsCard(summary: summary, onStepperTap: handleStepperTeaserRequest).tag(1)
                             ActivityIntensityCard(summary: summary).tag(2)
                             BurnedWeeklyTrendCard(summaries: summaries).tag(3)
                         }
@@ -243,6 +245,20 @@ struct DynamicEnergyDashboard: View {
                 }
             }
             .animation(.easeInOut(duration: 0.3), value: selectedTab)
+        }
+        .sheet(isPresented: $showFallbackStepperTeaserSheet) {
+            StepperTeaserSheet(isInstalled: CrossAppLinkResolver.isStepperInstalled)
+                .presentationDetents([.medium, .large])
+                .presentationCornerRadius(32)
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    private func handleStepperTeaserRequest() {
+        if let onStepperTap {
+            onStepperTap()
+        } else {
+            showFallbackStepperTeaserSheet = true
         }
     }
 }
@@ -338,9 +354,35 @@ struct CustomPaginator: View {
 struct BurnedDetailsCard: View {
     @Query private var users: [User]
     let summary: DailySummary
+    var onStepperTap: (() -> Void)? = nil
+    @State private var showFallbackStepperTeaserSheet = false
 
     private var isHealthKitEnabled: Bool {
         users.first?.isHealthKitEnabled == true
+    }
+
+    private var isToday: Bool {
+        Calendar.current.isDateInToday(summary.date)
+    }
+
+    private var stepperPayload: StepperDailyActivityPayload? {
+        let _ = WorkoutSyncManager.shared.stepperSyncRevision
+        return WorkoutSyncManager.shared.fetchStepperActivity(for: summary.date)
+    }
+
+    private var displayedSteps: Int {
+        if isToday {
+            return WorkoutSyncManager.mergedStepsCount(
+                healthKitSteps: summary.stepsCount,
+                stepperPayload: stepperPayload,
+                isHealthKitEnabled: isHealthKitEnabled
+            )
+        }
+        return max(0, summary.stepsCount)
+    }
+
+    private var stepGoal: Int {
+        WorkoutSyncManager.effectiveStepGoal(stepperPayload: stepperPayload)
     }
 
     private var workoutTrackerAppGroupCalories: Int {
@@ -348,7 +390,8 @@ struct BurnedDetailsCard: View {
     }
 
     private var stepperCalories: Int {
-        WorkoutSyncManager.shared.stepperCalories(for: summary.date, isHealthKitEnabled: isHealthKitEnabled)
+        let _ = WorkoutSyncManager.shared.stepperSyncRevision
+        return WorkoutSyncManager.shared.stepperCalories(for: summary.date, isHealthKitEnabled: isHealthKitEnabled)
     }
 
     var appWorkoutCalories: Int {
@@ -360,13 +403,23 @@ struct BurnedDetailsCard: View {
     }
 
     var stepCalories: Int {
-        isHealthKitEnabled ? Int(Double(summary.stepsCount) * 0.04) : 0
+        isHealthKitEnabled ? Int(Double(displayedSteps) * 0.04) : 0
     }
 
     var appleFitnessCalories: Int {
         guard isHealthKitEnabled else { return 0 }
         let remainder = summary.activeCaloriesBurned - max(appWorkoutCalories, stepperCalories) - stepCalories
         return max(0, remainder)
+    }
+
+    private func triggerStepperTap() {
+        CrossAppLinkResolver.handleStepperTap {
+            if let onStepperTap {
+                onStepperTap()
+            } else {
+                showFallbackStepperTeaserSheet = true
+            }
+        }
     }
 
     private var workoutSourceSubtitle: String {
@@ -429,19 +482,24 @@ struct BurnedDetailsCard: View {
                 if stepperCalories > 0 {
                     Divider().padding(.leading, 80)
 
-                    let stepperSteps = WorkoutSyncManager.shared.fetchStepperActivity(for: summary.date)?.steps ?? 0
+                    let stepperSteps = stepperPayload?.steps ?? 0
                     let stepperSubtitle: String = stepperSteps > 0
                         ? String(format: String(localized: "%lld steps · Walks & Runs"), stepperSteps)
                         : String(localized: "Walks & Runs")
 
-                    ActivitySourceRow(
-                        icon: "figure.walk",
-                        iconColor: Color(red: 0.90, green: 0.28, blue: 0.14),
-                        title: "Stepper",
-                        subtitle: stepperSubtitle,
-                        calories: stepperCalories,
-                        verticalPadding: rowVerticalPadding
-                    )
+                    Button(action: triggerStepperTap) {
+                        ActivitySourceRow(
+                            icon: "figure.walk",
+                            iconColor: Color(red: 0.90, green: 0.28, blue: 0.14),
+                            title: "Stepper",
+                            subtitle: stepperSubtitle,
+                            calories: stepperCalories,
+                            verticalPadding: rowVerticalPadding,
+                            showsExternalLink: true
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(CrossAppLinkResolver.isStepperInstalled ? String(localized: "Opens Stepper") : String(localized: "Previews Stepper"))
                 }
 
                 Divider().padding(.leading, 80)
@@ -457,14 +515,22 @@ struct BurnedDetailsCard: View {
 
                 Divider().padding(.leading, 80)
 
-                ActivitySourceRow(
-                    icon: "figure.walk",
-                    iconColor: .green,
-                    title: "Daily Activity",
-                    subtitle: "\(summary.stepsCount) steps",
-                    calories: stepCalories,
-                    verticalPadding: rowVerticalPadding
-                )
+                Button(action: triggerStepperTap) {
+                    let dailyStepsSubtitle: String = stepperPayload != nil
+                        ? String(format: String(localized: "%@ / %@ steps"), displayedSteps.formatted(.number), stepGoal.formatted(.number))
+                        : String(format: String(localized: "%@ steps"), displayedSteps.formatted(.number))
+                    ActivitySourceRow(
+                        icon: "figure.walk",
+                        iconColor: stepperPayload != nil ? Color(red: 0.90, green: 0.28, blue: 0.14) : .green,
+                        title: "Daily Activity",
+                        subtitle: dailyStepsSubtitle,
+                        calories: stepCalories,
+                        verticalPadding: rowVerticalPadding,
+                        showsExternalLink: stepperCalories == 0
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(CrossAppLinkResolver.isStepperInstalled ? String(localized: "Opens Stepper") : String(localized: "Previews Stepper"))
             }
             .background(Color.white)
             .cornerRadius(20)
@@ -495,6 +561,12 @@ struct BurnedDetailsCard: View {
         }
         .ultraPremiumCardStyle()
         .padding(.horizontal, 16)
+        .sheet(isPresented: $showFallbackStepperTeaserSheet) {
+            StepperTeaserSheet(isInstalled: CrossAppLinkResolver.isStepperInstalled)
+                .presentationDetents([.medium, .large])
+                .presentationCornerRadius(32)
+                .presentationDragIndicator(.visible)
+        }
     }
 }
 
@@ -1221,6 +1293,217 @@ struct BurnedRingCard: View {
         }
         .ultraPremiumCardStyle()
         .padding(.horizontal, 20)
+    }
+}
+
+/// Shared state resolver for Stepper-synced steps ring presentation on Home.
+private enum StepperStepsRingResolver {
+    static let coralTop = Color(red: 1.0, green: 0.34, blue: 0.20)
+    static let coralBottom = Color(red: 0.86, green: 0.20, blue: 0.12)
+
+    static func coralText(for scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 1.0, green: 0.45, blue: 0.32)
+            : Color(red: 0.78, green: 0.21, blue: 0.05)
+    }
+
+    static func emeraldText(for scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 0.28, green: 0.86, blue: 0.60)
+            : Color(red: 0.06, green: 0.50, blue: 0.34)
+    }
+
+    @MainActor
+    static func snapshot(
+        for summary: DailySummary,
+        isHealthKitEnabled: Bool
+    ) -> (steps: Int, goal: Int, progress: Double, isSynced: Bool, isInstalled: Bool) {
+        let _ = WorkoutSyncManager.shared.stepperSyncRevision
+        let payload = WorkoutSyncManager.shared.fetchStepperActivity(for: summary.date)
+        let isToday = Calendar.current.isDateInToday(summary.date)
+        let resolvedSteps: Int
+        if isToday {
+            resolvedSteps = WorkoutSyncManager.mergedStepsCount(
+                healthKitSteps: summary.stepsCount,
+                stepperPayload: payload,
+                isHealthKitEnabled: isHealthKitEnabled
+            )
+        } else {
+            resolvedSteps = max(0, summary.stepsCount)
+        }
+        let goal = WorkoutSyncManager.effectiveStepGoal(stepperPayload: payload)
+        let ratio = min(1.0, max(0.0, Double(resolvedSteps) / Double(max(1, goal))))
+        let synced = payload != nil && ((payload?.steps ?? 0) > 0 || (payload?.stepGoal ?? 0) >= WorkoutSyncManager.minimumValidStepperStepGoal)
+        return (
+            steps: resolvedSteps,
+            goal: goal,
+            progress: ratio,
+            isSynced: synced,
+            isInstalled: CrossAppLinkResolver.isStepperInstalled
+        )
+    }
+}
+
+/// Interactive always-visible Steps ring card on FoodTracker's home screen, 100% synced with Stepper.
+struct StepperStepsRingCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let summary: DailySummary
+    let isHealthKitEnabled: Bool
+    let onShowTeaser: () -> Void
+
+    @State private var animatedProgress: Double = 0
+
+    var body: some View {
+        let snap = StepperStepsRingResolver.snapshot(for: summary, isHealthKitEnabled: isHealthKitEnabled)
+        let percent = Int((snap.progress * 100).rounded())
+        let coralText = StepperStepsRingResolver.coralText(for: colorScheme)
+        let emeraldText = StepperStepsRingResolver.emeraldText(for: colorScheme)
+
+        Button {
+            CrossAppLinkResolver.handleStepperTap(isInstalled: snap.isInstalled, showTeaser: onShowTeaser)
+        } label: {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle()
+                        .stroke(
+                            StepperStepsRingResolver.coralTop.opacity(colorScheme == .dark ? 0.24 : 0.14),
+                            lineWidth: 6.5
+                        )
+
+                    Circle()
+                        .trim(from: 0, to: min(1.0, max(0.0, animatedProgress)))
+                        .stroke(
+                            LinearGradient(
+                                colors: [StepperStepsRingResolver.coralTop, StepperStepsRingResolver.coralBottom],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+
+                    Image(systemName: "figure.walk")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(coralText)
+                }
+                .frame(width: 54, height: 54)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text("Steps")
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+
+                        if snap.isSynced {
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(emeraldText)
+                                    .frame(width: 6, height: 6)
+                                Text("Stepper")
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundStyle(emeraldText)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(
+                                Color(red: 0.10, green: 0.72, blue: 0.50).opacity(colorScheme == .dark ? 0.22 : 0.12),
+                                in: Capsule()
+                            )
+                            .fixedSize(horizontal: true, vertical: false)
+                        }
+                    }
+
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(snap.steps.formatted(.number))
+                            .font(.system(size: 22, weight: .heavy, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                            .contentTransition(.numericText())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+
+                        Text("/ \(snap.goal.formatted(.number))")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+
+                    Text(
+                        snap.isSynced
+                            ? String(localized: "Synced with Stepper")
+                            : String(localized: "Open Stepper to track live steps")
+                    )
+                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(snap.isSynced ? Color.secondary : coralText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                }
+
+                Spacer(minLength: 4)
+
+                VStack(alignment: .trailing, spacing: 4) {
+                    ZStack {
+                        Circle()
+                            .fill(StepperStepsRingResolver.coralTop.opacity(colorScheme == .dark ? 0.20 : 0.12))
+                            .frame(width: 34, height: 34)
+
+                        Image(systemName: snap.isInstalled ? "arrow.up.forward" : "chevron.right")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(coralText)
+                    }
+
+                    Text("\(percent)%")
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+            .frame(minHeight: 78)
+            .background(Color(UIColor.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(
+                        snap.isSynced
+                            ? StepperStepsRingResolver.coralTop.opacity(colorScheme == .dark ? 0.28 : 0.18)
+                            : Color.primary.opacity(0.06),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(color: Color.black.opacity(0.03), radius: 6, y: 3)
+        }
+        .buttonStyle(BounceButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(String(localized: "Steps"))
+        .accessibilityValue(String(format: String(localized: "%@ / %@ steps"), snap.steps.formatted(.number), snap.goal.formatted(.number)))
+        .accessibilityHint(snap.isInstalled ? String(localized: "Opens Stepper") : String(localized: "Previews Stepper"))
+        .accessibilityIdentifier("home_stepper_steps_ring_card")
+        .onAppear {
+            if reduceMotion {
+                animatedProgress = snap.progress
+            } else {
+                withAnimation(.spring(response: 0.72, dampingFraction: 0.82)) {
+                    animatedProgress = snap.progress
+                }
+            }
+        }
+        .onChange(of: snap.progress) { _, newValue in
+            if reduceMotion {
+                animatedProgress = newValue
+            } else {
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
+                    animatedProgress = newValue
+                }
+            }
+        }
     }
 }
 

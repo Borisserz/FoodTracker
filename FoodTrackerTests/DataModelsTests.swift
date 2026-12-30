@@ -2244,6 +2244,134 @@ final class DataModelsTests: XCTestCase {
         )
     }
 
+    func testStepperSmartStepsAndGoalMerge() {
+        let now = Date()
+        let fresh = now.addingTimeInterval(-120) // 2 min ago
+        let stale = now.addingTimeInterval(-1_200) // 20 min ago
+
+        let freshHigher = StepperDailyActivityPayload(dateKey: "2026-12-30", updatedAt: fresh, steps: 6_420, stepGoal: 8_500)
+        XCTAssertEqual(
+            WorkoutSyncManager.mergedStepsCount(healthKitSteps: 6_100, stepperPayload: freshHigher, isHealthKitEnabled: true, now: now),
+            6_420
+        )
+        XCTAssertEqual(WorkoutSyncManager.effectiveStepGoal(stepperPayload: freshHigher), 8_500)
+
+        let freshLower = StepperDailyActivityPayload(dateKey: "2026-12-30", updatedAt: fresh, steps: 6_000, stepGoal: 12_000)
+        XCTAssertEqual(
+            WorkoutSyncManager.mergedStepsCount(healthKitSteps: 6_400, stepperPayload: freshLower, isHealthKitEnabled: true, now: now),
+            6_400
+        )
+        XCTAssertEqual(WorkoutSyncManager.effectiveStepGoal(stepperPayload: freshLower), 12_000)
+
+        let staleHigher = StepperDailyActivityPayload(dateKey: "2026-12-30", updatedAt: stale, steps: 7_000, stepGoal: 500)
+        XCTAssertEqual(
+            WorkoutSyncManager.mergedStepsCount(healthKitSteps: 6_200, stepperPayload: staleHigher, isHealthKitEnabled: true, now: now),
+            7_000
+        )
+        XCTAssertEqual(WorkoutSyncManager.effectiveStepGoal(stepperPayload: staleHigher), 10_000)
+
+        let staleLower = StepperDailyActivityPayload(dateKey: "2026-12-30", updatedAt: stale, steps: 5_000, stepGoal: 10_000)
+        XCTAssertEqual(
+            WorkoutSyncManager.mergedStepsCount(healthKitSteps: 6_200, stepperPayload: staleLower, isHealthKitEnabled: true, now: now),
+            6_200
+        )
+
+        let zeroStepper = StepperDailyActivityPayload(dateKey: "2026-12-30", updatedAt: fresh, steps: 0, stepGoal: 9_000)
+        XCTAssertEqual(
+            WorkoutSyncManager.mergedStepsCount(healthKitSteps: 4_500, stepperPayload: zeroStepper, isHealthKitEnabled: true, now: now),
+            4_500
+        )
+        XCTAssertEqual(
+            WorkoutSyncManager.mergedStepsCount(healthKitSteps: 0, stepperPayload: freshHigher, isHealthKitEnabled: false, now: now),
+            6_420
+        )
+        XCTAssertEqual(
+            WorkoutSyncManager.mergedStepsCount(healthKitSteps: 3_200, stepperPayload: nil, isHealthKitEnabled: true, now: now),
+            3_200
+        )
+        XCTAssertEqual(
+            WorkoutSyncManager.mergedStepsCount(healthKitSteps: 3_200, stepperPayload: nil, isHealthKitEnabled: false, now: now),
+            0
+        )
+        XCTAssertEqual(WorkoutSyncManager.effectiveStepGoal(stepperPayload: nil), 10_000)
+    }
+
+    func testStepperPayloadRefreshUpdatesStepsAndGoalWithoutClearingHKCache() throws {
+        let suiteName = "test.stepper.refresh.\(UUID().uuidString)"
+        let sharedDefaults = UserDefaults(suiteName: suiteName)!
+        defer { sharedDefaults.removePersistentDomain(forName: suiteName) }
+
+        let today = Calendar.current.startOfDay(for: Date())
+        let initialPayload = StepperDailyActivityPayload(
+            dateKey: WorkoutSyncManager.dateString(for: today),
+            updatedAt: today,
+            steps: 4_200,
+            stepGoal: 10_000,
+            stepperWorkoutCalories: 180,
+            stepperWorkoutCount: 1,
+            stepperSessionIDs: ["s-1"]
+        )
+        WorkoutSyncManager.shared.recordReconciledStepperActivity(
+            for: today,
+            appGroupPayload: initialPayload,
+            healthKitStepperCalories: 260,
+            isHealthKitEnabled: true,
+            referenceDate: today
+        )
+        let revBefore = WorkoutSyncManager.shared.stepperSyncRevision
+
+        let refreshedPayload = StepperDailyActivityPayload(
+            dateKey: WorkoutSyncManager.dateString(for: today),
+            updatedAt: Date(),
+            steps: 8_150,
+            stepGoal: 11_000,
+            stepperWorkoutCalories: 200,
+            stepperWorkoutCount: 1,
+            stepperSessionIDs: ["s-1"]
+        )
+        sharedDefaults.set(try JSONEncoder().encode(refreshedPayload), forKey: WorkoutSyncManager.stepperActivityKey(for: today))
+
+        WorkoutSyncManager.shared.refreshTodayStepperPayload(sharedDefaults: sharedDefaults, referenceDate: today)
+        XCTAssertEqual(WorkoutSyncManager.shared.todayStepperSteps, 8_150)
+        XCTAssertEqual(WorkoutSyncManager.shared.todayStepperStepGoal, 11_000)
+        XCTAssertEqual(WorkoutSyncManager.shared.stepperCalories, 260, "Payload refresh must preserve cached HK workout calories")
+        XCTAssertNotEqual(WorkoutSyncManager.shared.stepperSyncRevision, revBefore)
+        XCTAssertEqual(WorkoutSyncManager.shared.effectiveStepGoal(for: today, sharedDefaults: sharedDefaults, referenceDate: today), 11_000)
+    }
+
+    func testDailyBurnMergesFreshStepperStepsWhenHealthKitEnabled() {
+        let now = Date()
+        let burn = WorkoutSyncManager.computeDailyBurn(
+            localActivityCalories: 0,
+            workoutTrackerCalories: 0,
+            healthKitWorkoutCalories: 0,
+            stepperWorkoutCalories: 210,
+            healthKitStepperWorkoutCalories: 210,
+            otherExternalWorkoutCalories: 0,
+            healthKitTotalActiveCalories: 480,
+            stepsCount: 5_900,
+            isHealthKitEnabled: true,
+            stepperFallbackSteps: 6_350,
+            stepperUpdatedAt: now.addingTimeInterval(-60),
+            now: now
+        )
+        XCTAssertEqual(burn.workoutCalories, 210)
+        XCTAssertEqual(burn.activeCaloriesBurned, 480)
+        XCTAssertEqual(burn.stepsCount, 6_350)
+    }
+
+    func testDailyXPQuestsEvaluatorHonorsSyncedStepGoal() {
+        let summary = DailySummary(date: Date())
+        summary.stepsCount = 4_000
+        XCTAssertFalse(DailyXPQuestsEvaluator.isQuestSatisfied(.steps, summary: summary, stepGoal: 8_000))
+        let halfProgress = DailyXPQuestsEvaluator.progress(for: .steps, summary: summary, stepGoal: 8_000)
+        XCTAssertEqual(halfProgress.target, 8_000, accuracy: 0.001)
+        XCTAssertEqual(halfProgress.ratio, 0.5, accuracy: 0.001)
+
+        summary.stepsCount = 8_000
+        XCTAssertTrue(DailyXPQuestsEvaluator.isQuestSatisfied(.steps, summary: summary, stepGoal: 8_000))
+    }
+
     func testLogWaterAndReconcilePreservesExternalWorkoutTrackerWater() throws {
         let config = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         let container = try ModelContainer(for: User.self, DailySummary.self, Meal.self, FoodItem.self, Beverage.self, ActivityLog.self, configurations: config)

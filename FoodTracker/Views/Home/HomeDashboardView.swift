@@ -96,6 +96,7 @@ struct HomeDashboardContentView: View {
     @State private var lastActiveDayStart: Date = Calendar.current.startOfDay(for: Date())
     @State private var isFetchingHealthData = false
     @State private var pendingHealthFetchDate: Date? = nil
+    @State private var showStepperTeaserSheet = false
 
     init(selectedDate: Binding<Date>) {
         self._selectedDate = selectedDate
@@ -147,10 +148,22 @@ struct HomeDashboardContentView: View {
                           CalendarCarouselView(selectedDate: $selectedDate)
                           InsightsWidget(summary: currentSummary, user: currentUser)
 
-                          DynamicEnergyDashboard(summary: currentSummary, summaries: summaries, user: currentUser)
-                              .id("macro_rings")
-                              .spotlightTarget(step: .macroRings)
-                              .padding(.bottom, 8)
+                          DynamicEnergyDashboard(
+                              summary: currentSummary,
+                              summaries: summaries,
+                              user: currentUser,
+                              onStepperTap: { showStepperTeaserSheet = true }
+                          )
+                          .id("macro_rings")
+                          .spotlightTarget(step: .macroRings)
+
+                          StepperStepsRingCard(
+                              summary: currentSummary,
+                              isHealthKitEnabled: currentUser?.isHealthKitEnabled == true,
+                              onShowTeaser: { showStepperTeaserSheet = true }
+                          )
+                          .padding(.horizontal)
+                          .padding(.bottom, 8)
 
                           VStack(spacing: 16) {
                               HStack {
@@ -345,6 +358,8 @@ struct HomeDashboardContentView: View {
               }
               .onAppear {
                   TrackingManager.shared.track(.appOpened(source: "home_dashboard"))
+                  WorkoutSyncManager.shared.startObservingStepperUpdates()
+                  WorkoutSyncManager.shared.refreshTodayStepperPayload()
                   Task { allTimeCalories = (try? await di.summaryRepository.fetchAllTimeCalories()) ?? 0 }
                   syncStreakAndAchievements()
               }
@@ -369,9 +384,17 @@ struct HomeDashboardContentView: View {
                           )
                           lastActiveDayStart = todayStart
                       }
+                      WorkoutSyncManager.shared.refreshTodayStepperPayload()
                       syncStreakAndAchievements()
                       Task { await fetchHealthData(for: selectedDate) }
                   }
+              }
+              .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+                  WorkoutSyncManager.shared.refreshTodayStepperPayload()
+                  Task { await fetchHealthData(for: selectedDate) }
+              }
+              .onReceive(NotificationCenter.default.publisher(for: .stepperEcosystemDidUpdate)) { _ in
+                  Task { await fetchHealthData(for: selectedDate) }
               }
               .task(id: lastActiveDayStart) {
                   let delay = MidnightRolloverHelper.secondsUntilNextMidnight()
@@ -404,6 +427,12 @@ struct HomeDashboardContentView: View {
               .sheet(isPresented: $showNoteSheet) {
                   DailyNoteSheet(summary: currentSummary)
                       .presentationDetents([.fraction(0.65), .large])
+                      .presentationCornerRadius(32)
+                      .presentationDragIndicator(.visible)
+              }
+              .sheet(isPresented: $showStepperTeaserSheet) {
+                  StepperTeaserSheet(isInstalled: CrossAppLinkResolver.isStepperInstalled)
+                      .presentationDetents([.medium, .large])
                       .presentationCornerRadius(32)
                       .presentationDragIndicator(.visible)
               }
@@ -647,7 +676,8 @@ struct HomeDashboardContentView: View {
                 healthKitTotalActiveCalories: hkTotalActiveCals,
                 stepsCount: fetchedSteps,
                 isHealthKitEnabled: isHKEnabled,
-                stepperFallbackSteps: stepperAppGroupPayload?.steps
+                stepperFallbackSteps: stepperAppGroupPayload?.steps,
+                stepperUpdatedAt: stepperAppGroupPayload?.updatedAt
             )
 
             let shouldPersist = HomeDashboardHealthSync.shouldPersistSummary(
@@ -2816,6 +2846,7 @@ struct ActivitySourceRow: View {
     let subtitle: String
     let calories: Int
     var verticalPadding: CGFloat = 16
+    var showsExternalLink: Bool = false
 
     var body: some View {
         HStack(spacing: 16) {
@@ -2829,20 +2860,32 @@ struct ActivitySourceRow: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(LocalizedStringKey(title))
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary)
+                HStack(spacing: 4) {
+                    Text(LocalizedStringKey(title))
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                    if showsExternalLink {
+                        Image(systemName: "arrow.up.forward")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(Color(red: 0.90, green: 0.28, blue: 0.14))
+                    }
+                }
                 Text(LocalizedStringKey(subtitle))
                     .font(.caption)
                     .foregroundColor(iconColor)
                     .bold()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
 
-            Spacer()
+            Spacer(minLength: 4)
 
             Text("\(calories) kcal")
                 .font(.system(size: 18, weight: .heavy, design: .rounded))
                 .foregroundColor(calories > 0 ? .primary : .gray.opacity(0.5))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, verticalPadding)
